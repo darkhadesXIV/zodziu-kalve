@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Žodžių kalvė</title>
+<meta name="claude:search" content="A phone-friendly app for learning Lithuanian from English, Italian and Latin, with themed lessons on grimdark war, high fantasy, anime, animals, space and physics. Learners flip word cards with etymology notes, take quizzes, build sentences from tiles, listen to Lithuanian speech and check their pronunciation. A teacher mode lets a native speaker correct lessons, answer flagged questions and run practice together. Similar to a flashcard course or a gamified language-learning app.">
+<meta name="theme-color" content="#103a2b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f7f3,#0a1612);--card:light-dark(#fff,#12231c);--ink:light-dark(#11201a,#e8efe9);--mute:light-dark(#55685e,#9db2a6);--line:light-dark(#d9e2da,#24392f);--g:#103a2b;--g2:light-dark(#18573f,#3a9c74);--y:#f4c430;--yi:#231a00;--r:light-dark(#b42830,#ff7b7b);--ok:light-dark(#1d7f46,#58d391);--soft:light-dark(#ebf2ec,#172e26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip;padding-bottom:90px;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.lt,.brand,.prompt{font-family:Alegreya,Georgia,serif}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.05;margin:0 0 8px}
+h2{font-size:24px;line-height:1.2;margin:28px 0 10px}
+p{margin:0 0 12px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.y{background:var(--y);color:var(--yi);border-color:var(--y)}
+.btn.g{background:var(--g2);color:#fff;border-color:var(--g2)}
+.btn.ghost{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+.btn.wide{width:100%;margin-top:14px}
+.btn.on{background:var(--y);color:var(--yi);border-color:var(--y)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;display:flex;align-items:center;gap:8px;padding:10px 16px}
+.brand{font-weight:800;font-size:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;gap:5px;align-items:center;background:rgba(255,255,255,.12);border-radius:99px;padding:4px 10px;font-size:14px;font-weight:700}
+.chip svg{width:16px;height:16px;color:var(--y)}
+.hero{background:var(--g);color:#fff;padding-bottom:24px}
+.hero svg.art{display:block;width:100%;height:clamp(150px,30vh,230px)}
+.hero .sub{color:#cfe3d8}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 16px}
+.stats div{background:rgba(255,255,255,.09);border-radius:12px;padding:10px}
+.stats b{display:block;font-size:22px;line-height:1.15}
+.stats span{font-size:13px;color:#cfe3d8}
+.units{display:grid;gap:10px}
+.ucard{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;width:100%}
+.ico{width:52px;height:52px;border-radius:14px;background:var(--g);color:var(--y);display:grid;place-items:center}
+.ico svg{width:28px;height:28px}
+.ucard h3{margin:0;font-size:19px;line-height:1.2}
+.ucard p{margin:2px 0 8px;color:var(--mute);font-size:14px}
+.pbar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden}.pbar i{display:block;height:100%;background:var(--g2);transition:width .3s}
+.back{background:none;border:0;padding:12px 0;min-height:44px;color:var(--g2);font-weight:700;display:inline-flex;gap:6px;align-items:center}
+.uhead{display:flex;gap:14px;align-items:center;margin:4px 0 12px}
+.uhead p{margin:0;color:var(--mute)}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.acts .btn:first-child{grid-column:1/-1}
+details.gram{background:var(--soft);border-radius:14px;padding:12px 14px;margin:14px 0}
+details.gram summary{font-weight:700;cursor:pointer;min-height:28px}
+details.gram p{margin:10px 0 0}
+table.g{border-collapse:collapse;margin:10px 0 0;width:100%;font-size:15px}
+table.g td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.g td:first-child{font-weight:700}
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.item .lt{font-size:19px;font-weight:700;line-height:1.25}
+.en{color:var(--mute);font-size:15px}
+.note{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--y);padding-inline-start:8px;margin-top:4px}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;display:grid;place-items:center;padding:0;flex:none}
+.ib.on{background:var(--y);color:var(--yi);border-color:var(--y)}
+.badge{font:700 12px/1.4 'Alegreya Sans',sans-serif;border-radius:6px;padding:1px 6px;background:var(--ok);color:#fff;margin-inline-start:6px;vertical-align:middle;white-space:nowrap}
+.badge.fx{background:var(--y);color:var(--yi)}.badge.rc{background:#2f5fb3}
+.pr{font-size:14px;font-weight:700;color:var(--g2)}.fcard .pr{color:var(--y);font-size:17px;margin-top:6px}
+.btn input[type=file]{display:none}
+.qbar{display:flex;align-items:center;gap:10px;margin:14px 0 18px}
+.qbar .pbar{flex:1}
+.qbar span{font-size:14px;color:var(--mute)}
+.kicker{color:var(--mute);font-weight:700;margin:0 0 4px}
+.prow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.prompt{font-weight:800;font-size:clamp(26px,7vw,36px);line-height:1.15;margin:4px 0 18px}
+.prompt.sm{font-size:clamp(22px,6vw,28px)}
+.en2{color:var(--mute);margin-top:-10px}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{min-height:56px;text-align:start;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:18px}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
+.opt.no{border-color:var(--r);background:color-mix(in srgb,var(--r) 13%,var(--card))}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;min-height:58px;align-content:flex-start}
+.tiles.built{border-bottom:2px solid var(--line);padding:6px 0 12px;margin-bottom:14px}
+.tile{min-height:46px;padding:8px 14px;border-radius:10px;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);font-size:18px;font-weight:700}
+.tile.used{visibility:hidden}
+.fb{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:16px 0 calc(16px + env(safe-area-inset-bottom));background:var(--card);border-top:5px solid var(--ok);box-shadow:0 -8px 30px rgba(0,0,0,.15)}
+.fb.no{border-top-color:var(--r)}
+.fb h3{margin:0 0 6px;font-size:22px}
+.fb.no h3{color:var(--r)}.fb h3{color:var(--ok)}
+.spacer{height:260px}
+.fcard{min-height:280px;border-radius:20px;background:var(--g);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;border:0;width:100%}
+.fcard .lt{font-size:clamp(30px,9vw,44px);font-weight:800;line-height:1.1}
+.fcard .en{font-size:21px;margin-top:14px;color:#fff}
+.fcard .root{margin-top:14px;font-size:15px;color:#cfe3d8;max-width:30em}
+.fcard .hint{margin-top:16px;color:#9fc4b3;font-size:14px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.tools .btn{padding:8px;font-size:15px}
+.heard{min-height:26px;margin:10px 0;font-size:16px}
+.heard small{color:var(--mute)}
+.score{display:inline-block;font-weight:800;border-radius:8px;padding:0 8px;margin-inline-end:6px;color:#fff;background:var(--r)}
+.score.good{background:var(--ok)}.score.mid{background:#c98a00}
+.nav2{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px}
+.big{font-size:20px;min-height:60px;width:100%}
+.result{text-align:center;padding:40px 0 10px}
+.result .pct{font:800 72px/1 Alegreya,serif;color:var(--g2)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.panel h3{margin:0 0 8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin:10px 0}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:700;font-size:15px;padding:4px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:6px 0 12px}
+.chips button{flex:none;min-height:42px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.chips button.on{background:var(--g2);color:#fff;border-color:var(--g2)}
+.titem{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.titem .lt{font-size:20px;font-weight:700}
+.titem .row{margin-top:8px}
+.titem .row .btn{min-height:44px;padding:6px 12px;font-size:15px}
+.tform{display:grid;gap:8px;margin-top:10px}
+.tform label{font-size:14px;font-weight:700;color:var(--mute)}
+.tform input,.tform textarea{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.sync{font-size:14px;color:var(--mute)}
+.kcard{background:var(--g);color:#fff;border-radius:20px;padding:24px;text-align:center;margin:12px 0}
+.kcard .prompt{margin:6px 0}
+.kcard .lt{font-size:30px;font-weight:800;color:var(--y);margin-top:14px}
+.kcard .note{color:#cfe3d8;text-align:start}
+.snd{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.snd b{font:800 22px/1.1 Alegreya,serif;color:var(--g2)}
+.snd p{margin:0;font-size:15px}
+.snd i{color:var(--mute);font-size:14px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;color:var(--mute);text-decoration:none;font-size:13px;min-height:62px;line-height:1.1;text-align:center}
+.nav a small{font-size:11px;opacity:.8}
+.nav a.on{color:var(--g2);font-weight:700}
+body.focus .nav{display:none}body.focus{padding-bottom:24px}
+.toast{position:fixed;top:64px;left:50%;transform:translate(-50%,-20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;font-size:15px;max-width:calc(100% - 32px);pointer-events:none;transition:.25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.muted{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Žodžių kalvė</span><span class="chip" id="st"></span><span class="chip" id="xp"></span></header>
+<main id="app"><div class="wrap"><p style="padding:40px 0">Loading lessons…</p></div></main>
+<nav class="nav" id="nav"></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+/* ---------- Content. Item ids come from position: only append new items at the end of a list. ---------- */
+const U=[
+{id:"u1",lt:"Pirmieji žodžiai",en:"First words",tag:"Greetings",ic:"talk",
+intro:"Every saga begins with a greeting. These are the words you will use every day.",
+gram:["Būti, “to be”",`<p>Lithuanian has no articles, like Latin and Finnish: <i>šuo</i> is “dog”, “a dog” and “the dog”.</p><table class="g"><tr><td>aš esu</td><td>I am</td><td>sum</td></tr><tr><td>tu esi</td><td>you are</td><td>es</td></tr><tr><td>jis, ji yra</td><td>he, she is</td><td>est</td></tr><tr><td>mes esame</td><td>we are</td><td>sumus</td></tr><tr><td>jūs esate</td><td>you (plural, polite) are</td><td>estis</td></tr><tr><td>jie, jos yra</td><td>they are</td><td>sunt</td></tr></table><p>Old Lithuanian said <i>esti</i> for “is”, from the same root as Latin <i>est</i>. Modern <i>yra</i> took its place.</p><p>Greet a man with <i>sveikas</i> and a woman with <i>sveika</i>. It means “healthy”, the same wish as Latin <i>salve</i>.</p>`],
+w:[["labas","hi","Literally “good”, as in labas rytas, good morning."],["laba diena","good day"],["labas rytas","good morning"],["labanakt","good night"],["ačiū","thank you"],["prašau","please; you’re welcome","Does both jobs, like Italian prego."],["taip","yes"],["ne","no","Same negative root as Latin ne- and Italian no."],["atsiprašau","excuse me; sorry"],["sveikas","hello (to a man); healthy","Sveika to a woman. A wish of health, like Latin salve."],["iki","bye; until","Iki pasimatymo: until we see each other."],["gerai","good; OK"]],
+s:[["Labas! Kaip sekasi?","Hi! How is it going?"],["Gerai, ačiū.","Fine, thanks."],["Malonu susipažinti.","Nice to meet you."],["Aš esu studentas.","I am a student.","A woman would say studentė."],["Aš kalbu itališkai ir angliškai.","I speak Italian and English."],["Aš mokausi lietuvių kalbos.","I am learning Lithuanian.","Mokytis takes the genitive: lietuvių kalbos, “of the Lithuanian language”."],["Iki rytojaus!","See you tomorrow!"]]},
+{id:"u2",lt:"Gyvūnai",en:"Alpacas, dogs and cats",tag:"Animals",ic:"paw",
+intro:"Alpacas, dogs, cats and the wolves of the old Lithuanian forests. Animal words hide some of the oldest roots in Europe.",
+gram:["Gender and the accusative",`<p>The ending shows the gender. Masculine: <b>-as, -is, -ys, -us</b> (vilkas, paukštis, arklys). Feminine: <b>-a, -ė</b> (katė, meška). <i>Šuo</i> is an irregular masculine.</p><p>The direct object takes the accusative, as in Latin. The little tail on ą, ę, į, ų is the ghost of an old n, like Latin <i>-am, -um</i>.</p><table class="g"><tr><td>-as → -ą</td><td>pienas → pieną</td></tr><tr><td>-a → -ą</td><td>alpaka → alpaką</td></tr><tr><td>-ė → -ę</td><td>katė → katę</td></tr><tr><td>-is → -į</td><td>paukštis → paukštį</td></tr><tr><td>šuo → šunį</td><td>irregular</td></tr></table>`],
+w:[["šuo","dog","Latin canis, Greek kyōn, English hound. Plural šunys."],["katė","cat","From Late Latin cattus."],["alpaka","alpaca"],["vilkas","wolf","Latin lupus, English wolf, Sanskrit vṛka: one ancestor."],["avis","sheep","Latin ovis, English ewe."],["arklys","horse"],["paukštis","bird"],["žuvis","fish"],["meška","bear"],["lapė","fox"],["pienas","milk"],["žolė","grass","Same root as žalias, “green”."]],
+s:[["Šuo miega.","The dog is sleeping."],["Katė geria pieną.","The cat drinks milk.","Accusative: pienas → pieną."],["Alpaka valgo žolę.","The alpaca eats grass.","Accusative: žolė → žolę."],["Vilkas yra pilkas.","The wolf is grey."],["Aš myliu savo katę.","I love my cat.","Savo means “my own”, used when the owner is the subject."],["Mano šuo yra geras.","My dog is good."],["Lapė bėga per mišką.","The fox runs through the forest.","Per takes the accusative: miškas → mišką."]]},
+{id:"u3",lt:"Tamsa ir šviesa",en:"Darkness and light",tag:"Grimdark war",ic:"shield",
+intro:"Grim worlds of endless war and angry gods. Swords, shields and the long fight of light against darkness.",
+gram:["The locative: “in, at”",`<p>Lithuanian keeps a full locative case. Latin has only fossils of it (<i>Romae, domi</i>), and Finnish does the same job with <i>-ssa</i>.</p><table class="g"><tr><td>-as → -e</td><td>kalnas → kalne</td><td>in the mountain</td></tr><tr><td>-a → -oje</td><td>tamsa → tamsoje</td><td>in the darkness</td></tr><tr><td>-ė → -ėje</td><td>žemė → žemėje</td><td>on Earth</td></tr><tr><td>-is → -yje</td><td>ugnis → ugnyje</td><td>in the fire</td></tr></table><p>Negation is glued to the verb: <i>pasiduodame</i> “we surrender”, <i>nepasiduodame</i> “we do not surrender”.</p>`],
+w:[["karas","war"],["karys","warrior"],["kardas","sword"],["skydas","shield"],["priešas","enemy"],["tamsa","darkness"],["šviesa","light"],["ugnis","fire","Latin ignis, Sanskrit agni."],["dievas","god","Latin deus and divus. Finnish taivas, “sky”, was borrowed from Baltic."],["žmogus","human","From žemė, “earth”: the earthling. Latin homo and humus share the same pattern."],["imperatorius","emperor","From Latin imperator."],["kraujas","blood","Latin cruor, “gore”."],["angelas","angel"]],
+s:[["Imperatorius saugo žmoniją.","The Emperor protects humanity.","Žmonija, humanity, also comes from žemė."],["Tamsoje laukia priešas.","The enemy waits in the darkness.","Locative: tamsa → tamsoje."],["Karys turi kardą ir skydą.","The warrior has a sword and a shield."],["Ugnis dega.","The fire burns."],["Mes niekada nepasiduodame.","We never surrender."],["Dievai pyksta.","The gods are angry."],["Šviesa nugali tamsą.","Light defeats darkness."]]},
+{id:"u4",lt:"Burtai ir žiedai",en:"Magic and rings",tag:"High fantasy",ic:"ring",
+intro:"Wizards, rings, dragons, and hearts that unlock worlds. High fantasy in Lithuanian.",
+gram:["Diminutives",`<p>Lithuanian loves small, affectionate words, much like Italian <i>-ino</i> and Sardinian <i>-eddu</i>.</p><table class="g"><tr><td>lazda</td><td>stick</td><td>lazdelė</td><td>wand, little stick</td></tr><tr><td>šuo</td><td>dog</td><td>šuniukas</td><td>puppy</td></tr><tr><td>katė</td><td>cat</td><td>katytė</td><td>kitty</td></tr><tr><td>žvaigždė</td><td>star</td><td>žvaigždutė</td><td>little star</td></tr></table><p>Time expressions use the accusative: <i>naktį</i> “at night”, <i>dieną</i> “by day”.</p>`],
+w:[["burtininkas","wizard","From burtai, “magic”, originally the casting of lots."],["žiedas","ring; blossom","The same word means a ring and a flower in bloom."],["kalnas","mountain","Latin collis, English hill."],["miškas","forest"],["drakonas","dragon","From Latin draco."],["lazdelė","wand","Little lazda, “stick”."],["širdis","heart","Latin cor, cordis; English heart."],["raktas","key"],["žvaigždė","star"],["mėnulis","moon","Latin mensis, English moon and month."],["saulė","sun","Latin sol. Saulė was also a Baltic sun goddess."],["naktis","night","Latin nox, noctis."],["kelionė","journey","From kelias, “road”."]],
+s:[["Burtininkas turi lazdelę.","The wizard has a wand."],["Žiedas yra labai galingas.","The ring is very powerful."],["Drakonas miega kalne.","The dragon sleeps in the mountain.","Locative: kalnas → kalne."],["Širdis yra raktas.","The heart is the key."],["Naktį šviečia mėnulis.","At night the moon shines.","Naktį: accusative used for time."],["Mūsų kelionė prasideda.","Our journey begins."]]},
+{id:"u5",lt:"Draugai ir jėga",en:"Friends and power",tag:"Anime",ic:"ship",
+intro:"Pirates chasing a dream, ninjas on their own path, fighters past nine thousand. The spirit of shōnen in Lithuanian.",
+gram:["The future in -s-",`<p>The future tense adds <b>-s-</b> to the stem. In the third person the ending drops away.</p><table class="g"><tr><td>aš būsiu</td><td>I will be</td></tr><tr><td>tu būsi</td><td>you will be</td></tr><tr><td>jis, ji bus</td><td>he, she will be</td></tr><tr><td>aš kovosiu</td><td>I will fight</td></tr><tr><td>aš nepasiduosiu</td><td>I will not give up</td></tr></table><p><i>Tapti</i>, “to become”, takes the instrumental case: <i>karalius → karaliumi</i>.</p>`],
+w:[["draugas","friend","Related to Russian drug."],["jėga","power; force"],["kova","fight"],["jūra","sea"],["laivas","ship","Finnish laiva was borrowed from Baltic."],["lobis","treasure"],["sapnas","dream","Latin somnus, Sanskrit svapna."],["kelias","road; way"],["siela","soul"],["mirtis","death","Latin mors, mortis."],["stiprus","strong"],["karalius","king"],["tūkstantis","thousand","Finnish tuhat was borrowed from Baltic or Slavic."]],
+s:[["Mano sapnas yra tapti piratų karaliumi.","My dream is to become King of the Pirates.","Tapti + instrumental: karalius → karaliumi. Piratų is genitive plural."],["Aš niekada nepasiduosiu!","I will never give up!"],["Draugai yra mano jėga.","My friends are my strength."],["Jo jėga viršija devynis tūkstančius!","His power is over nine thousand!","Accusative plural: devyni tūkstančiai → devynis tūkstančius."],["Laivas plaukia per jūrą.","The ship sails across the sea."],["Tai mano nindzės kelias.","This is my ninja way."]]},
+{id:"u6",lt:"Jėga ir žvaigždės",en:"The Force and the stars",tag:"Space and physics",ic:"planet",
+intro:"A long time ago, in a galaxy far away, physics still applied. Space, light, time and the Force.",
+gram:["The genitive: “of”",`<p>The genitive comes before the noun it describes, like English “light’s speed”. <i>Šviesos greitis</i> is the speed of light; Latin would say <i>velocitas lucis</i>.</p><table class="g"><tr><td>-as → -o</td><td>laikas → laiko</td></tr><tr><td>-a → -os</td><td>šviesa → šviesos</td></tr><tr><td>-ė → -ės</td><td>žemė → žemės</td></tr><tr><td>-is → -io (masc.)</td><td>greitis → greičio</td></tr><tr><td>-is → -ies (fem.)</td><td>naktis → nakties</td></tr></table><p>Note how <i>t</i> softens to <i>č</i> before <i>io</i>: greitis → greičio.</p>`],
+w:[["erdvė","space"],["planeta","planet"],["žemė","earth; land","Latin humus. Žmogus, “human”, comes from it."],["dangus","sky"],["greitis","speed"],["laikas","time"],["banga","wave"],["energija","energy"],["masė","mass"],["trauka","attraction; pull","From traukti, “to pull”."],["vanduo","water","English water, Latin unda."],["ratas","wheel","Latin rota. Finnish ratas was borrowed from Baltic."]],
+s:[["Tegul Jėga būna su tavimi.","May the Force be with you."],["Žemė sukasi aplink Saulę.","The Earth turns around the Sun."],["Šviesa keliauja labai greitai.","Light travels very fast."],["Laikas yra reliatyvus.","Time is relative."],["Kas yra tamsioji materija?","What is dark matter?"],["Energija lygi masės ir šviesos greičio kvadrato sandaugai.","Energy equals the product of mass and the square of the speed of light.","A boss-level sentence: four genitives in a row."]]},
+{id:"u7",lt:"Skaičiai",en:"Numbers",tag:"Counting",ic:"num",
+intro:"Count your alpacas. Lithuanian numbers are almost Latin in disguise.",
+gram:["Numbers and case",`<p>One to nine agree with the noun like adjectives: <i>du šunys, trys katės</i>. From ten upward the noun goes into the genitive plural: <i>dešimt alpakų</i>, literally “ten of alpacas”. Finnish does the same with its partitive: <i>kymmenen alpakkaa</i>.</p><p>Latin and Sardinian keep the old k in <i>centum</i> and <i>kentu</i>; Lithuanian turned it into š in <i>šimtas</i>. This is the centum and satem split of the Indo-European family.</p>`],
+w:[["vienas","one"],["du","two","Latin duo."],["trys","three","Latin tres."],["keturi","four","Latin quattuor."],["penki","five","Latin quinque."],["šeši","six","Latin sex."],["septyni","seven","Latin septem."],["aštuoni","eight","Latin octo."],["devyni","nine","Latin novem. The d came from dešimt."],["dešimt","ten","Latin decem."],["šimtas","hundred","Latin centum, Sardinian kentu."]],
+s:[["Aš turiu du šunis.","I have two dogs.","Accusative plural: šunys → šunis."],["Trys katės miega ant sofos.","Three cats sleep on the sofa.","Ant takes the genitive: sofa → sofos."],["Dešimt alpakų!","Ten alpacas!","From ten up: genitive plural."],["Kiek kainuoja?","How much does it cost?"],["Šimtas vilkų bėga per mišką.","A hundred wolves run through the forest."]]},
+{id:"u8",lt:"Noriu žaisti",en:"I want to play",tag:"Everyday verbs",ic:"book",
+intro:"The verbs you need to talk about games, books and the people you love.",
+gram:["Negation, questions, conjugation",`<p>After a negated verb the object moves from accusative to genitive: <i>Turiu šunį</i>, “I have a dog”; <i>Neturiu šuns</i>, “I don’t have a dog”. Finnish does the same with the partitive.</p><p><b>Ar</b> at the start turns a sentence into a yes or no question, the job Finnish gives to <i>-ko, -kö</i>.</p><table class="g"><tr><td>aš noriu</td><td>mes norime</td></tr><tr><td>tu nori</td><td>jūs norite</td></tr><tr><td>jis, ji nori</td><td>jie, jos nori</td></tr></table>`],
+w:[["turėti","to have"],["norėti","to want"],["mylėti","to love"],["valgyti","to eat"],["gerti","to drink"],["miegoti","to sleep"],["žaisti","to play"],["skaityti","to read"],["kalbėti","to speak","Kalba means “language”."],["mokytis","to learn"],["žinoti","to know","Latin (g)noscere, English know."],["kava","coffee"],["knyga","book","From Slavic kniga."]],
+s:[["Aš noriu žaisti.","I want to play."],["Aš neturiu šuns.","I don’t have a dog.","Negation turns šunį into the genitive šuns."],["Ar tu nori kavos?","Would you like some coffee?","The genitive kavos means “some coffee”."],["Mes žaidžiame kartu.","We play together."],["Aš skaitau knygą apie fiziką.","I am reading a book about physics."],["Ji moko mane lietuvių kalbos.","She teaches me Lithuanian."],["Aš tave myliu.","I love you."]]},
+{id:"u9",lt:"Seniai seniai",en:"Long, long ago",tag:"Legends and the past tense",ic:"scroll",
+intro:"Fallen kingdoms, heroes who fought dragons, and the night you played until dawn. Every legend is told in the past tense.",
+gram:["The past tense",`<p>The simple past has two patterns. Learn the “he, she” form with each verb: it ends in <b>-o</b> or <b>-ė</b>, and that tells you the rest.</p><table class="g"><tr><td>būti</td><td>aš buvau, tu buvai, jis buvo</td><td>-o</td></tr><tr><td>kovoti</td><td>aš kovojau, jis kovojo</td><td>-o</td></tr><tr><td>matyti</td><td>aš mačiau, jis matė</td><td>-ė</td></tr><tr><td>žaisti</td><td>aš žaidžiau, jis žaidė</td><td>-ė</td></tr></table><p>In the -ė pattern, t and d soften before -iau: <i>matė → mačiau</i>, <i>žaidė → žaidžiau</i>. You met the same softening in <i>greitis → greičio</i>.</p><p>Plural: <i>mes buvome, jūs buvote, jie buvo</i>. As in the present, the third person is the same for singular and plural.</p>`],
+w:[["buvo","was; were"],["turėjo","had"],["matė","saw"],["ėjo","went"],["kovojo","fought"],["laimėjo","won"],["pralaimėjo","lost (a fight)"],["gimė","was born"],["mirė","died","Mirti, “to die”: Latin morior, mors."],["sukūrė","created"],["sugriovė","destroyed"],["karalystė","kingdom","From karalius, “king”."],["legenda","legend","From Latin legenda, “things to be read”."],["vakar","yesterday"]],
+s:[["Seniai seniai buvo karalystė.","Long, long ago there was a kingdom.","Seniai seniai is the Lithuanian “once upon a time”."],["Herojus kovojo su drakonu.","The hero fought the dragon.","Su takes the instrumental: drakonas → drakonu."],["Mes laimėjome mūšį!","We won the battle!"],["Vakar aš žaidžiau visą naktį.","Yesterday I played all night."],["Burtininkas sugriovė bokštą.","The wizard destroyed the tower."],["Ji gimė Vilniuje.","She was born in Vilnius.","Locative: Vilnius → Vilniuje."],["Aš mačiau šviesą tamsoje.","I saw a light in the darkness."]]},
+{id:"u10",lt:"Kam ir su kuo",en:"To whom, with what",tag:"Companions and two more cases",ic:"gift",
+intro:"Owls carrying letters, robots serving their masters, a party setting off on an adventure. Two new cases: to whom (dative) and with what (instrumental).",
+gram:["Dative and instrumental",`<p>The <b>dative</b> answers “to whom, for whom”. The <b>instrumental</b> answers “with what, by what means”, and follows <i>su</i>, “with”.</p><table class="g"><tr><td></td><td>dative</td><td>instrumental</td></tr><tr><td>draugas</td><td>draugui</td><td>draugu</td></tr><tr><td>alpaka</td><td>alpakai</td><td>alpaka</td></tr><tr><td>katė</td><td>katei</td><td>kate</td></tr><tr><td>paukštis</td><td>paukščiui</td><td>paukščiu</td></tr></table><p>Lithuanian, like Italian, uses double negation: <i>nieko negaliu</i>, “non posso niente”.</p><p><i>Be</i>, “without”, takes the genitive: <i>be tavęs</i>, “without you”.</p>`],
+w:[["duoti","to give","Latin dare and donum."],["dovana","gift","Latin donum: same root as duoti."],["padėti","to help","Takes the dative: padėti draugui, to help a friend."],["nešti","to carry"],["skristi","to fly"],["su","with","Takes the instrumental."],["be","without","Takes the genitive."],["pelėda","owl"],["ragana","witch"],["šluota","broom"],["robotas","robot"],["laiškas","letter"],["nuotykis","adventure"]],
+s:[["Aš duodu katei pieno.","I give the cat some milk.","Katei is dative; pieno is genitive, meaning “some milk”."],["Pelėda neša laišką Hariui.","The owl carries a letter to Harry.","Dative: Haris → Hariui."],["Ragana skrenda šluota.","The witch flies on a broom.","Instrumental of means: šluota."],["Robotas padeda savo šeimininkui.","The robot helps its master."],["Karys kovoja kardu.","The warrior fights with a sword."],["Aš einu į nuotykį su draugais.","I am going on an adventure with friends.","Su + instrumental plural: draugai → draugais."],["Be tavęs aš nieko negaliu.","Without you I can do nothing.","Double negation, as in Italian."]]}
+];
+const SND=[["a · ą","Like Italian a in casa. Ą is the same sound held longer.","ąžuolas","oak"],["e · ę","Open, like Italian è in bello. Ę is longer.","eglė","spruce"],["ė","A long closed e, like Italian é in perché, held.","mėnulis","moon"],["i · į · y","I is short, as in Italian piccolo. Į and y are a long ii.","tyla","silence"],["o","Usually long and closed, like Italian sole.","sodas","garden"],["u · ų · ū","U is short. Ų and ū are long.","jūra","sea"],["c","ts, like the z in Italian pizza.","cukrus","sugar"],["č","Like Italian ci in ciao.","čia","here"],["š","Like Italian sci in scena.","šuo","dog"],["ž","Like the s in pleasure, or French j.","žemė","earth"],["dž","Like Italian gi in giorno.","džiaugsmas","joy"],["j","Like the i in Italian ieri.","jėga","power"],["ch","A throaty h, as in German Bach. Mostly in loanwords.","chaosas","chaos"],["ie","A glide from i to e, a bit like Italian pieno.","pienas","milk"],["uo","A glide from u to o, as in Italian buono.","vanduo","water"],["ai · au · ei · ui","Diphthongs, close to Italian mai, causa, lei, lui.","saulė","sun"],["soft i","An i between a consonant and a vowel usually only softens the consonant: kelias sounds like ke-lyas.","kelias","road"]];
+const RANKS=[[0,"Naujokas","Novice"],[200,"Mokinys","Apprentice"],[600,"Karys","Warrior"],[1500,"Riteris","Knight"],[3000,"Meistras","Master"],[6000,"Didmeistris","Grandmaster"]];
+const ICON={say:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',left:'<path d="M15 5l-7 7 7 7"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 4 0-3 0-5 0-7z"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',rev:'<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',wave:'<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/>',team:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 5"/>',talk:'<path d="M4 5h16v10H9l-5 4z"/>',paw:'<circle cx="6.5" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="17.5" cy="10" r="1.8"/><path d="M7.5 17.5c0-3 2.2-5.5 4.5-5.5s4.5 2.5 4.5 5.5c0 2-2 2.5-4.5 2.5s-4.5-.5-4.5-2.5z"/>',shield:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M12 8v8M8 12h8"/>',ring:'<circle cx="12" cy="14" r="6"/><path d="M9 5.5l3-2.5 3 2.5-3 2.5z"/>',ship:'<path d="M3 18c2 2 4 2 6 0s4-2 6 0 4 2 6 0"/><path d="M5 15l1-4h12l1 4M12 11V3l5 4h-5"/>',planet:'<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-20 12 12)"/>',num:'<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>',book:'<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>',check:'<path d="M5 12l5 5 9-10"/>',scroll:'<path d="M7 4h11v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2h4z"/><path d="M7 15V6a2 2 0 0 0-2-2"/><path d="M10 9h5M10 12h5"/>',gift:'<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M12 9v11M3 9h18M12 9C10 5 6 5 6 7.5S12 9 12 9s6-.5 6-1.5S14 5 12 9"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'};
+
+/* ---------- Helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ic=(n,c="i")=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||""}</svg>`;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const DAY=864e5;
+const dstr=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+const today=()=>dstr(new Date());
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const st=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let tt=0;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2400)}
+
+const IT={};
+for(const u of U){u.w.forEach((x,i)=>{IT[u.id+"w"+i]={id:u.id+"w"+i,u:u.id,k:"w",lt:x[0],en:x[1],note:x[2]||""}});u.s.forEach((x,i)=>{IT[u.id+"s"+i]={id:u.id+"s"+i,u:u.id,k:"s",lt:x[0],en:x[1],note:x[2]||""}})}
+const unitIds=u=>Object.keys(IT).filter(k=>IT[k].u===u);
+const UNIT=id=>U.find(u=>u.id===id);
+
+/* ---------- State ---------- */
+let S=Object.assign({xp:0,streak:0,day:"",srs:{},best:{},rate:0.85,voice:"auto",at:0},ld("zk1",{}));
+let FIX=ld("zk1fix",{}),FLAG=ld("zk1flag",{});
+function get(id){const b=IT[id];if(!b)return null;const f=FIX[id]||{};return{...b,lt:f.lt||b.lt,en:f.en||b.en,note:f.note!=null?f.note:b.note,ok:!!f.ok,fx:!!(f.lt||f.en||f.note!=null),rec:f.rec||0,pr:f.pr||""}}
+let db=null,uid=null,synced=false,saveT=0;
+function save(){S.at=Date.now();st("zk1",S);if(db&&uid&&synced){clearTimeout(saveT);saveT=setTimeout(()=>{db.doc("data/users/"+uid+"/progress").set(JSON.parse(JSON.stringify(S))).catch(()=>{})},700)}}
+const rank=()=>{let r=RANKS[0];for(const x of RANKS)if(S.xp>=x[0])r=x;return r};
+function addXP(n){if(n<=0){save();return}S.xp+=n;const t=today();if(S.day!==t){const y=dstr(new Date(Date.now()-DAY));S.streak=S.day===y?S.streak+1:1;S.day=t}save()}
+const IV=[0,0.5,1,3,7,14,30,60];
+function grade(id,ok){const r=S.srs[id]||{b:0,due:0};r.b=ok?Math.min(r.b+1,7):1;r.due=ok?Date.now()+IV[r.b]*DAY:Date.now();S.srs[id]=r}
+const mastery=u=>{const ids=unitIds(u);return ids.reduce((a,id)=>a+Math.min((S.srs[id]||{}).b||0,4)/4,0)/ids.length};
+const dueIds=()=>Object.entries(S.srs).filter(([id,r])=>IT[id]&&r.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).map(x=>x[0]);
+
+/* ---------- Speech ---------- */
+let TTS=null,DICT=null,ltVoice=null,HEARD="";
+function pickVoice(){try{const v=speechSynthesis.getVoices();ltVoice=v.find(x=>/^lt([-_]|$)/i.test(x.lang))||null}catch(e){}}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(view==="sounds"&&!M)render()}}
+function phone(t,lang){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(ltVoice&&!lang)u.voice=ltVoice;u.lang=lang||(ltVoice?ltVoice.lang:"lt-LT");u.rate=S.rate;speechSynthesis.speak(u)}
+function say(t){
+ if(ltVoice&&S.voice!=="claude"){phone(t);return}
+ if(TTS&&S.voice!=="phone"){TTS.speak(t,{language:"lt",rate:Math.max(.7,S.rate)}).catch(e=>{if(e&&e.code==="not_granted")TTS=null;if(!e||e.code!=="viewer_stopped")toast("The voice is unavailable right now.")});return}
+ if("speechSynthesis" in window){phone(t,"lt-LT");if(!ltVoice)toast("No Lithuanian voice on this phone: the accent may be off.");return}
+ toast("No voice is available here.");
+}
+/* Teacher recordings: stored as small data: URLs in audio/<itemId>; fixes/<itemId>.rec holds the save time. */
+const AUD={},AUDP={};let curAudio=null;
+const okAudio=s=>typeof s==="string"&&/^data:(audio|video)\/[a-z0-9.+-]+[;,]/i.test(s);
+function loadRec(id){const f=FIX[id];if(!f||!f.rec)return Promise.resolve(null);const key=id+":"+f.rec;if(AUD[key])return Promise.resolve(AUD[key]);if(AUDP[key])return AUDP[key];
+ const p=(db?db.doc("audio/"+id).get().then(s=>s.exists?s.data().data:null):Promise.resolve(ld("zk1aud_"+id,null))).then(d=>{if(okAudio(d)){AUD[key]=d;return d}return null}).catch(()=>null);
+ AUDP[key]=p;return p}
+function prefetch(ids){for(const id of ids)if(FIX[id]&&FIX[id].rec)loadRec(id)}
+function stopAll(){try{if(curAudio)curAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{TTS&&TTS.stop&&TTS.stop()}catch(e){}}
+function playSrc(src){stopAll();curAudio=new Audio(src);curAudio.play().catch(()=>toast("Tap again to play."))}
+function sayItem(id){const x=get(id);if(!x.rec){say(x.lt);return}const key=id+":"+x.rec;if(AUD[key]){playSrc(AUD[key]);return}loadRec(id).then(s=>s?playSrc(s):say(x.lt))}
+const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+const recMime=()=>window.MediaRecorder&&["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/webm","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+/* Trim silence, even out the volume and re-encode as small Opus. Falls back to the original file. */
+async function shrink(file){
+ const AC=window.AudioContext||window.webkitAudioContext,mime=recMime();
+ if(!AC)return file;const ac=new AC();
+ try{let ab;try{ab=await ac.decodeAudioData(await file.arrayBuffer())}catch(e){if(file.size<6e5)return file;throw "format"}
+  const d=ab.getChannelData(0);let pk=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>pk)pk=v}
+  const th=pk*.06;let a=0,z=d.length-1;while(a<z&&Math.abs(d[a])<th)a++;while(z>a&&Math.abs(d[z])<th)z--;
+  const sr=ab.sampleRate,s0=Math.max(0,a/sr-.15),s1=Math.min(ab.duration,z/sr+.25),dur=Math.max(.2,s1-s0);
+  if(dur>15)throw "long";
+  if(!mime)return file;
+  try{await ac.resume()}catch(e){}
+  if(ac.state!=="running")return file;
+  const dest=ac.createMediaStreamDestination(),src=ac.createBufferSource(),g=ac.createGain();
+  src.buffer=ab;g.gain.value=pk>0?Math.min(.9/pk,4):1;src.connect(g);g.connect(dest);
+  const r=new MediaRecorder(dest.stream,{mimeType:mime,audioBitsPerSecond:32000}),ch=[];
+  return await new Promise(res=>{const end=()=>{if(r.state!=="inactive")r.stop()};
+   r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+   r.onstop=()=>res(ch.length?new Blob(ch,{type:mime.split(";")[0]}):file);
+   r.start();src.onended=()=>setTimeout(end,200);src.start(0,s0,dur);setTimeout(end,(dur+4)*1000)});
+ }finally{ac.close().catch(()=>{})}
+}
+async function storeRec(id,data){
+ if(data.length>9e5)throw "long";
+ const at=Date.now(),f=Object.assign({id},FIX[id]||{});f.rec=at;f.at=at;
+ if(db){await db.doc("audio/"+id).set({id,data,at})}else{try{localStorage.setItem("zk1aud_"+id,JSON.stringify(data))}catch(e){throw "quota"}}
+ AUD[id+":"+at]=data;FIX[id]=f;putFix(id);render()}
+function delRec(id){const f=Object.assign({},FIX[id]||{});delete f.rec;f.at=Date.now();
+ if(db)db.doc("audio/"+id).delete().catch(()=>{});else{try{localStorage.removeItem("zk1aud_"+id)}catch(e){}}
+ const keep=f.lt||f.en||f.note!=null||f.ok||f.pr;if(keep)FIX[id]=f;else delete FIX[id];putFix(id);render()}
+const recErr=e=>e==="long"?"Per ilgas įrašas: iki 10 sekundžių. Keep it under 10 seconds.":e==="quota"?"Telefone nebėra vietos. No space left on this phone.":"Nepavyko perskaityti failo. Could not read this audio file.";
+let liveRec=null;
+const canLive=()=>!framed&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!window.MediaRecorder;
+async function liveRecord(id,b){
+ if(liveRec){liveRec.stop();return}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const m=recMime();const r=new MediaRecorder(s,m?{mimeType:m}:{}),ch=[];
+  r.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+  r.onstop=async()=>{s.getTracks().forEach(t=>t.stop());liveRec=null;try{const raw=new Blob(ch,{type:r.mimeType});await storeRec(id,await toDataURL(await shrink(raw)));toast("Įrašyta! Recorded.")}catch(e){toast(recErr(e));render()}};
+  r.start();liveRec=r;b.classList.add("on");toast("Kalbėkite. Spauskite dar kartą, kai baigsite. Speak, then tap again.")}
+ catch(e){toast("Mikrofonas neleidžiamas. Microphone not allowed.")}}
+const NR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let framed=true;try{framed=window.self!==window.top}catch(e){}
+const nativeRec=!!NR&&!framed;
+let dictOn=false,dictTxt="",dictTarget="",dictTimer=0;
+function micUI(on){document.querySelectorAll("[data-act=hear]").forEach(b=>b.classList.toggle("on",on))}
+function setHeard(h){HEARD=h;const b=$("#heard");if(b)b.innerHTML=h}
+function hear(t){
+ if(nativeRec){try{const r=new NR();r.lang="lt-LT";r.maxAlternatives=5;r.interimResults=false;
+  r.onresult=e=>judge(t,[...e.results[0]].map(a=>a.transcript));
+  r.onerror=e=>setHeard("I could not hear you ("+esc(e.error)+"). Try again.");
+  r.onend=()=>micUI(false);r.start();micUI(true);setHeard("Listening… say it now.");return}catch(e){}}
+ if(DICT){
+  if(dictOn){DICT.stop().catch(()=>{});return}
+  dictTarget=t;dictTxt="";dictOn=true;micUI(true);setHeard("Listening… tap Speak again when you finish.");
+  DICT.start().catch(e=>{dictOn=false;micUI(false);const c=(e&&e.code)||String(e&&e.message||e);if(c.includes("not_granted")){DICT=null;setHeard("The microphone is not allowed. Say it aloud and grade yourself.")}else setHeard("I could not start listening. Try again.")});
+  clearTimeout(dictTimer);dictTimer=setTimeout(()=>{if(dictOn&&DICT)DICT.stop().catch(()=>{})},7000);return}
+ setHeard("Speech check is not available in this view. Say it aloud, compare it with the voice and grade yourself honestly.");
+}
+const norm=s=>String(s).toLowerCase().replace(/[.,!?;:„“"'«»()\-–]/g," ").replace(/\s+/g," ").trim();
+const flat=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"");
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function sim(a,b){a=norm(a);b=norm(b);const m=Math.max(a.length,b.length)||1;const r=1-lev(a,b)/m;const fa=flat(a),fb=flat(b);return Math.max(r,(1-lev(fa,fb)/m)*.92)}
+function judge(t,alts){let best=0,heard=alts[0]||"";for(const a of alts){const s=sim(a,t);if(s>best){best=s;heard=a}}
+ const p=Math.round(best*100),cls=p>=80?"good":p>=55?"mid":"low";
+ const msg=p>=80?"Puiku! Excellent.":p>=55?"Close. Listen once more and repeat.":"Not yet. Listen, slow down and try again.";
+ setHeard(`<span class="score ${cls}">${p}%</span>${msg}<br><small>Heard: “${esc(heard)}”</small>`)}
+
+/* ---------- Sync with the artifact's shared storage, when available ---------- */
+function setLocal(){st("zk1fix",FIX);st("zk1flag",FLAG)}
+const migrated={};
+function watch(col,apply){
+ db.collection(col).onSnapshot(sn=>{const o={};for(const d of sn.docs){const v=d.data();o[d.id||v.id]=JSON.parse(JSON.stringify(v))}
+  const loc=ld(col==="fixes"?"zk1fix":"zk1flag",{});
+  if(!migrated[col]&&!(sn.metadata&&sn.metadata.fromCache)){migrated[col]=true;for(const k in loc)if(!o[k]&&IT[k]){o[k]=loc[k];db.doc(col+"/"+k).set(loc[k]).catch(()=>{})}st(col==="fixes"?"zk1fix":"zk1flag",{})}
+  apply(o);if(!(M&&M.type==="quiz"&&!M.ans))render()},()=>{})}
+async function connect(){
+ if(!window.claude||!window.claude.use)return;
+ claude.use("tts").then(t=>{TTS=t;if(view==="sounds"&&!M)render()}).catch(()=>{});
+ claude.use("dictation").then(d=>{if(!d)return;DICT=d;
+  d.onPartial(({text})=>{if(dictOn)setHeard("… "+esc(text))});
+  d.onFinal(({text})=>{dictTxt+=(dictTxt?" ":"")+text});
+  d.onState(({state})=>{if(state==="idle"&&dictOn){dictOn=false;micUI(false);clearTimeout(dictTimer);if(dictTxt)judge(dictTarget,[dictTxt]);else setHeard("I heard nothing. Tap Speak and try again.")}});
+  if(view==="sounds"&&!M)render()}).catch(()=>{});
+ try{
+  const [d,u]=await Promise.all([claude.use("db"),claude.use("user")]);
+  if(!d)return;db=d;
+  if(u){try{uid=await u.id()}catch(e){}}
+  if(uid){try{const snap=await Promise.race([db.doc("data/users/"+uid+"/progress").get(),new Promise((_,r)=>setTimeout(()=>r("timeout"),10000))]);
+   const cached=snap.metadata&&snap.metadata.fromCache;
+   if(snap.exists){const r=JSON.parse(JSON.stringify(snap.data()));if((r.at||0)>(S.at||0)){S=Object.assign({},S,r);st("zk1",S)}synced=true;if((r.at||0)<(S.at||0))save()}
+   else if(!cached){synced=true;if(S.at)save()}
+  }catch(e){}}
+  watch("fixes",o=>{FIX=o});watch("flags",o=>{FLAG=o});
+  if(!M)render();
+ }catch(e){}
+}
+function putFix(id){const f=FIX[id];if(db){const ref=db.doc("fixes/"+id);(f?ref.set(f):ref.delete()).catch(()=>toast("Not synced. Try again."))}else setLocal()}
+function toggleFlag(id){const on=!FLAG[id];if(on)FLAG[id]={id,at:Date.now()};else delete FLAG[id];
+ if(db){const ref=db.doc("flags/"+id);(on?ref.set({id,at:Date.now()}):ref.delete()).catch(()=>toast("Not synced. Try again."))}else setLocal();
+ toast(on?"Saved for your next session with your teacher.":"Removed from questions.");render()}
+
+/* ---------- Views ---------- */
+let view="home",M=null;const T={tab:"q",u:"u1",edit:null,k:null};
+const flagBtn=id=>`<button class="ib${FLAG[id]?" on":""}" data-act="flag" data-id="${id}" aria-label="Ask my teacher about this" title="Ask my teacher">${ic("flag")}</button>`;
+const sayBtn=id=>`<button class="ib" data-act="say" data-id="${id}" aria-label="Listen">${ic("say")}</button>`;
+const badges=x=>(x.ok?'<span class="badge">patikrinta</span>':"")+(x.fx?'<span class="badge fx">pataisyta</span>':"")+(x.rec?'<span class="badge rc">įrašas</span>':"");
+const prHint=x=>x.pr?`<div class="pr">Tarimas: ${esc(x.pr)}</div>`:"";
+function vHome(){
+ const r=rank(),next=U.find(u=>(S.best[u.id]||0)<80)||U[0],due=dueIds().length;
+ return `<section class="hero"><svg class="art" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<g stroke="#f4c430" stroke-width="3" stroke-linecap="round" opacity=".55">${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,x=300,y=70;return `<line x1="${(x+Math.cos(a)*44).toFixed(1)}" y1="${(y+Math.sin(a)*44).toFixed(1)}" x2="${(x+Math.cos(a)*58).toFixed(1)}" y2="${(y+Math.sin(a)*58).toFixed(1)}"/>`}).join("")}</g>
+<circle cx="300" cy="70" r="36" fill="#f4c430"/>
+<path d="M0 120 Q70 70 150 105 T290 95 T400 100 V170 H0z" fill="#1b5a42"/>
+<path d="M0 145 Q90 110 190 135 T400 128 V170 H0z" fill="#0b2a1f"/>
+<g fill="#0b2a1f">${[20,38,52,70,330,348,366,384].map((x,i)=>{const h=26+(i%3)*8,b=x<200?140:132;return `<path d="M${x} ${b-h} l9 ${h} h-18z"/>`}).join("")}</g>
+<g font-family="Alegreya,serif" font-weight="800" fill="#f4c430">
+<text x="110" y="52" font-size="34" opacity=".95">ą</text><text x="150" y="30" font-size="24" opacity=".7">ė</text><text x="182" y="62" font-size="30" opacity=".85">š</text><text x="214" y="36" font-size="20" opacity=".6">ž</text><text x="88" y="88" font-size="22" opacity=".6">ū</text></g></svg>
+<div class="wrap"><h1>Labas!</h1><p class="sub">Welcome to the word forge: Lithuanian for a speaker of English, Italian and Latin, one word at a time.</p>
+<div class="stats"><div><b>${S.xp}</b><span>XP</span></div><div><b>${S.streak}</b><span>day streak</span></div><div><b>${esc(r[1])}</b><span>${esc(r[2])}</span></div></div>
+<div class="row"><button class="btn y" data-go="${next.id}">Continue: ${esc(next.en)}</button>${due?`<button class="btn ghost" data-go="review">${due} to review</button>`:""}</div></div></section>
+<div class="wrap"><h2>Lessons</h2><div class="units">${U.map(u=>{const m=Math.round(mastery(u.id)*100);return `<button class="ucard" data-go="${u.id}"><span class="ico">${ic(u.ic,"i")}</span><span><h3>${esc(u.lt)}</h3><p>${esc(u.en)} · ${esc(u.tag)}${S.best[u.id]!=null?` · best ${S.best[u.id]}%`:""}</p><span class="pbar"><i style="width:${m}%"></i></span></span></button>`}).join("")}</div>
+<p class="muted" style="margin-top:18px">The lessons were written by Claude, not a native speaker. Your teacher can correct any line and record her own pronunciation in teacher mode; items marked įrašas play her voice.</p></div>`}
+function itemRow(id){const x=get(id);return `<div class="item">${sayBtn(id)}<div><div class="lt">${esc(x.lt)}${badges(x)}</div>${prHint(x)}<div class="en">${esc(x.en)}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:""}</div>${flagBtn(id)}</div>`}
+function vUnit(u){const ids=unitIds(u.id);
+ return `<div class="wrap"><button class="back" data-go="home">${ic("left")} Lessons</button>
+<div class="uhead"><span class="ico">${ic(u.ic)}</span><div><h1>${esc(u.lt)}</h1><p>${esc(u.en)} · ${esc(u.tag)}</p></div></div>
+<p>${esc(u.intro)}</p>
+<div class="acts"><button class="btn y" data-act="cards" data-u="${u.id}">Learn the words</button><button class="btn g" data-act="quiz" data-u="${u.id}">Practice</button><button class="btn" data-act="speakall" data-u="${u.id}">${ic("mic")} Speaking drill</button></div>
+<details class="gram"><summary>Grammar: ${u.gram[0]}</summary>${u.gram[1]}</details>
+<h2>Words</h2><div class="list">${ids.filter(i=>IT[i].k==="w").map(itemRow).join("")}</div>
+<h2>Sentences</h2><div class="list">${ids.filter(i=>IT[i].k==="s").map(itemRow).join("")}</div>
+<p class="muted" style="margin-top:14px">Tap the flag on anything you want to ask your teacher about.</p></div>`}
+function vCards(){const id=M.list[M.i],x=get(id),n=M.list.length;
+ return `<div class="wrap"><div class="qbar"><button class="ib" data-act="exit" aria-label="Close">${ic("x")}</button><div class="pbar"><i style="width:${(M.i+1)/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>
+<button class="fcard" data-act="flip"><span class="lt">${esc(x.lt)}</span>${x.pr?`<span class="pr">${esc(x.pr)}</span>`:""}${M.flip?`<span class="en">${esc(x.en)}</span>${x.note?`<span class="root">${esc(x.note)}</span>`:""}`:'<span class="hint">Tap to reveal</span>'}</button>
+<div class="tools"><button class="btn" data-act="say" data-id="${id}">${ic("say")} Listen</button><button class="btn" data-act="hear" data-id="${id}">${ic("mic")} Speak</button><button class="btn${FLAG[id]?" on":""}" data-act="flag" data-id="${id}">${ic("flag")} Ask</button></div>
+<div class="heard" id="heard">${HEARD}</div>
+<div class="nav2"><button class="btn" data-act="prev" ${M.i?"":"disabled"}>Back</button><button class="btn y" data-act="next">${M.i===n-1?"Start practice":"Next"}</button></div></div>`}
+function opts(q){return `<div class="opts">${q.opts.map((o,k)=>{let c="";if(M.ans){if(o.id===q.id)c=" ok";else if(k===M.ans.k)c=" no"}return `<button class="opt${c}" data-act="pick" data-k="${k}" ${M.ans?"disabled":""}>${esc(o.txt)}</button>`}).join("")}</div>`}
+function vQuiz(){const q=M.qs[M.i],x=get(q.id),n=M.qs.length;let b="";
+ const head=`<div class="qbar"><button class="ib" data-act="exit" aria-label="Quit">${ic("x")}</button><div class="pbar"><i style="width:${M.i/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>`;
+ if(q.t==="lt2en")b=`<p class="kicker">What does this mean?</p><div class="prow"><div class="prompt">${esc(x.lt)}</div>${sayBtn(x.id)}</div>${opts(q)}`;
+ else if(q.t==="en2lt")b=`<p class="kicker">How do you say it in Lithuanian?</p><div class="prompt">${esc(x.en)}</div>${opts(q)}`;
+ else if(q.t==="listen")b=`<p class="kicker">Listen and choose what you hear</p><button class="btn g big" data-act="say" data-id="${x.id}">${ic("say")} Play</button>${opts(q)}`;
+ else if(q.t==="build")b=`<p class="kicker">Build it in Lithuanian</p><div class="prompt sm">${esc(x.en)}</div><div class="tiles built">${q.built.map((ti,k)=>`<button class="tile" data-act="unb" data-k="${k}" ${M.ans?"disabled":""}>${esc(q.tiles[ti].t)}</button>`).join("")}</div><div class="tiles">${q.tiles.map((o,k)=>`<button class="tile${o.u?" used":""}" data-act="bld" data-k="${k}" ${o.u||M.ans?"disabled":""}>${esc(o.t)}</button>`).join("")}</div>${M.ans?"":`<button class="btn y wide" data-act="chk" ${q.built.length?"":"disabled"}>Check</button>`}`;
+ else b=`<p class="kicker">Say it aloud</p><div class="prompt">${esc(x.lt)}</div><p class="en2">${esc(x.en)}</p><div class="row"><button class="btn g" data-act="say" data-id="${x.id}">${ic("say")} Listen</button><button class="btn" data-act="hear" data-id="${x.id}">${ic("mic")} Speak</button></div><div class="heard" id="heard">${HEARD}</div>${M.ans?"":`<p class="kicker">How did it go?</p><div class="row"><button class="btn y" data-act="self" data-ok="1">I said it well</button><button class="btn" data-act="self" data-ok="0">Not yet</button></div>`}`;
+ const fb=M.ans?`<div class="spacer"></div><div class="fb${M.ans.ok?"":" no"}"><div class="wrap"><h3>${M.ans.ok?"Teisingai! Correct.":"Not quite."}</h3><p><b>${esc(x.lt)}</b> = ${esc(x.en)}</p>${x.note?`<p class="note">${esc(x.note)}</p>`:""}<div class="row"><button class="btn y" data-act="nextq">Continue</button><button class="btn${FLAG[x.id]?" on":""}" data-act="flag" data-id="${x.id}">${ic("flag")} ${FLAG[x.id]?"Flagged":"Ask teacher"}</button></div></div></div>`:"";
+ return `<div class="wrap">${head}${b}</div>${fb}`}
+function vDone(){const r=rank();return `<div class="wrap result"><div class="pct">${M.pct}%</div><h2>${M.pct>=80?"Puiku! Well forged.":M.pct>=50?"Gerai. Solid progress.":"The forge needs more heat. Again?"}</h2><p>${M.score} of ${M.n} correct · +${M.xp} XP · ${esc(r[1])} (${esc(r[2])})</p><div class="row" style="justify-content:center">${M.u?`<button class="btn y" data-act="quiz" data-u="${M.u}">Practice again</button>`:`<button class="btn y" data-act="review">Review more</button>`}<button class="btn" data-act="exit">Done</button></div></div>`}
+function vReview(){const d=dueIds(),learned=Object.keys(S.srs).filter(k=>IT[k]).length;
+ const nx=Object.values(S.srs).filter(r=>r.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+ const weak=Object.entries(S.srs).filter(([k,r])=>IT[k]&&r.b<=1).map(x=>x[0]).slice(0,12);
+ return `<div class="wrap"><h1 style="margin-top:20px">Kartojimas</h1><p class="muted">Review. Words come back just before you would forget them.</p>
+<div class="panel"><h3>${d.length?d.length+" items are due":"Nothing is due"}</h3><p>${learned} items learned.${!d.length&&nx?" Next review "+new Date(nx.due).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})+".":""}${!learned?" Open a lesson and learn its words first.":""}</p>${d.length?`<button class="btn y" data-act="review">Start review (${Math.min(15,d.length)})</button>`:""}</div>
+${weak.length?`<h2>Words that still fight back</h2><div class="list">${weak.map(itemRow).join("")}</div>`:""}
+${Object.keys(FLAG).length?`<h2>Questions for your teacher</h2><div class="list">${Object.keys(FLAG).filter(k=>IT[k]).map(itemRow).join("")}</div>`:""}</div>`}
+function vSounds(){
+ const rec=nativeRec?"Lithuanian speech recognition in Chrome":DICT?"Claude dictation. It is general-purpose and may not be tuned for Lithuanian, so treat the score as a hint.":"Not available in this view. Grade yourself.";
+ return `<div class="wrap"><h1 style="margin-top:20px">Garsai</h1><p class="muted">The sounds of Lithuanian, compared with Italian. Tap the speaker on any example.</p>
+<div class="panel"><h3>Voice</h3><p class="muted">Phone voice: ${ltVoice?esc(ltVoice.name):"no Lithuanian voice found"} · Claude voice: ${TTS?"available":"not available here"}</p>
+<div class="seg" role="group" aria-label="Voice source">${[["auto","Automatic"],["phone","Phone"],["claude","Claude"]].map(v=>`<button class="${S.voice===v[0]?"on":""}" data-act="voice" data-v="${v[0]}">${v[1]}</button>`).join("")}</div>
+<div class="seg" role="group" aria-label="Speed">${[[0.7,"Slow"],[0.85,"Calm"],[1,"Natural"]].map(v=>`<button class="${S.rate===v[0]?"on":""}" data-act="rate" data-v="${v[0]}">${v[1]}</button>`).join("")}</div>
+<button class="btn g" data-act="say" data-t="Labas! Kaip sekasi?">${ic("say")} Test: Labas! Kaip sekasi?</button>
+<p class="muted" style="margin-top:12px">Pronunciation check: ${rec}</p></div>
+<div class="panel"><h3>Stress</h3><p>Lithuanian stress is free and moves between forms of the same word, unlike the fixed rule of Latin. Copy the voice and your teacher rather than guessing. Words are written without stress marks, as in normal Lithuanian text.</p></div>
+<div class="list">${SND.map(s=>`<div class="snd"><b>${esc(s[0])}</b><div><p>${esc(s[1])}</p><i>${esc(s[2])}: ${esc(s[3])}</i></div><button class="ib" data-act="say" data-t="${esc(s[2])}" aria-label="Listen">${ic("say")}</button></div>`).join("")}</div></div>`}
+function recBtn(id,x){return canLive()?`<button class="btn" data-act="live" data-id="${id}">${ic("mic")} ${x.rec?"Įrašyti iš naujo":"Įrašyti tarimą"}</button>`
+ :`<label class="btn">${ic("mic")} ${x.rec?"Įrašyti iš naujo":"Įrašyti tarimą"}<input type="file" accept="audio/*" capture data-rec="${id}"></label>`}
+function tItem(id){const x=get(id);const ed=T.edit===id;
+ return `<div class="titem"><div class="lt">${esc(x.lt)}${badges(x)}</div>${prHint(x)}<div class="en">${esc(x.en)}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:""}
+${ed?`<div class="tform"><label for="f-lt">Lietuviškai</label><input id="f-lt" value="${esc(x.lt)}"><label for="f-pr">Tarimas su kirčiais, pvz. lãbas (nebūtina)</label><input id="f-pr" value="${esc(x.pr)}"><label for="f-en">Angliškai</label><input id="f-en" value="${esc(x.en)}"><label for="f-note">Pastaba (paaiškinimas)</label><textarea id="f-note" rows="2">${esc(x.note)}</textarea><div class="row"><button class="btn y" data-act="sfix" data-id="${id}">Išsaugoti</button><button class="btn" data-act="cancel">Atšaukti</button>${x.fx?`<button class="btn" data-act="rfix" data-id="${id}">Grąžinti originalą</button>`:""}</div></div>`
+ :`<div class="row"><button class="btn" data-act="say" data-id="${id}">${ic("say")} Klausyti</button>${x.rec?`<button class="btn" data-act="say" data-t="${esc(x.lt)}">Kompiuterio balsas</button>`:""}${recBtn(id,x)}${x.rec?`<button class="btn" data-act="delrec" data-id="${id}">${ic("trash")} Ištrinti įrašą</button>`:""}</div>
+<div class="row"><button class="btn" data-act="edit" data-id="${id}">Taisyti</button><button class="btn${x.ok?" on":""}" data-act="verify" data-id="${id}">${x.ok?ic("check")+" Patvirtinta":"Patvirtinti"}</button>${FLAG[id]?`<button class="btn g" data-act="resolve" data-id="${id}">${ic("check")} Paaiškinta</button>`:""}</div>`}</div>`}
+function vTeacher(){
+ const fl=Object.keys(FLAG).filter(k=>IT[k]);if(T.k)prefetch(T.k.list);
+ const tabs=`<div class="seg">${[["q","Klausimai"+(fl.length?" ("+fl.length+")":"")],["l","Pamokos"],["k","Kartu"]].map(t=>`<button class="${T.tab===t[0]?"on":""}" data-act="tab" data-t="${t[0]}">${t[1]}</button>`).join("")}</div>`;
+ let b="";
+ if(T.tab==="q")b=fl.length?`<p class="muted">Mokinio pažymėti žodžiai ir sakiniai. Paaiškinę, spauskite „Paaiškinta“.<br>Items the student flagged. Mark each one explained when done.</p><div class="list">${fl.map(id=>`<p class="muted" style="margin:6px 0 -4px">${esc(UNIT(IT[id].u).lt)}</p>`+tItem(id)).join("")}</div>`:`<div class="panel"><h3>Klausimų nėra.</h3><p class="muted">Mokinys dar nieko nepažymėjo. No flagged questions yet.</p></div>`;
+ else if(T.tab==="l")b=`<div class="chips">${U.map(u=>`<button class="${T.u===u.id?"on":""}" data-act="tu" data-u="${u.id}">${esc(u.lt)}</button>`).join("")}</div><p class="muted">Jei kompiuterio balsas taria neteisingai, spauskite „Įrašyti tarimą“ ir įrašykite save telefonu: mokinys girdės jūsų balsą. Taisykite klaidas ir patvirtinkite teisingus sakinius.<br>If the computer voice says it wrong, record yourself: the student will hear your voice instead. Correct mistakes and confirm good lines.</p><p class="sync">Įrašyta šioje pamokoje: ${unitIds(T.u).filter(i=>get(i).rec).length} iš ${unitIds(T.u).length}</p><div class="list">${unitIds(T.u).map(tItem).join("")}</div>`;
+ else b=vKartu();
+ return `<div class="wrap"><h1 style="margin-top:20px">Mokytojos režimas</h1><p class="muted">Teacher mode, written in Lithuanian for the teacher, with English below.</p><p class="sync">${db?"Sinchronizuojama: pakeitimus mato visi, kurie atidaro šią programėlę. Synced for everyone who opens this app.":"Išsaugota tik šiame telefone. Saved on this phone only."}</p>${tabs}${b}</div>`}
+function vKartu(){const k=T.k;
+ if(!k)return `<p>Paklauskite angliško žodžio ar sakinio, o mokinys atsako lietuviškai.<br><span class="muted">Read the English aloud; the student answers in Lithuanian.</span></p><div class="list"><button class="btn y" data-act="kstart" data-u="due">Kartojimui (${dueIds().length})</button>${U.map(u=>`<button class="btn" data-act="kstart" data-u="${u.id}">${esc(u.lt)} · ${esc(u.en)}</button>`).join("")}</div>`;
+ if(k.i>=k.list.length)return `<div class="kcard"><div class="prompt">Baigta!</div><p>Žinojo ${k.good} iš ${k.list.length}. Knew ${k.good} of ${k.list.length}.</p></div><button class="btn y wide" data-act="kend">Grįžti</button>`;
+ const x=get(k.list[k.i]);
+ return `<p class="muted">${k.i+1} / ${k.list.length}</p><div class="kcard"><p style="color:#cfe3d8;margin:0">Paklauskite:</p><div class="prompt">${esc(x.en)}</div>${k.show?`<div class="lt">${esc(x.lt)}</div>${x.note?`<p class="note">${esc(x.note)}</p>`:""}`:""}</div>
+${k.show?`<div class="row"><button class="btn y" data-act="kgrade" data-ok="1">${ic("check")} Žinojo</button><button class="btn" data-act="kgrade" data-ok="0">Nežinojo</button><button class="btn" data-act="say" data-id="${x.id}">${ic("say")} Klausyti</button></div>`:`<button class="btn g wide" data-act="kshow">Rodyti atsakymą</button>`}
+<button class="back" data-act="kend">${ic("left")} Grįžti</button>`}
+
+function render(){let h;
+ if(M&&M.type==="cards")h=vCards();else if(M&&M.type==="quiz")h=vQuiz();else if(M&&M.type==="done")h=vDone();
+ else if(view==="review")h=vReview();else if(view==="sounds")h=vSounds();else if(view==="teacher")h=vTeacher();else if(UNIT(view))h=vUnit(UNIT(view));else h=vHome();
+ $("#app").innerHTML=h;
+ prefetch(M&&M.type==="cards"?M.list:M&&M.type==="quiz"?M.qs.map(q=>q.id):view==="teacher"?unitIds(T.u).concat(Object.keys(FLAG)):UNIT(view)?unitIds(view):[]);
+ $("#xp").innerHTML=ic("star")+S.xp+" XP";$("#st").innerHTML=ic("flame")+S.streak;
+ const nv=UNIT(view)?"home":view;
+ $("#nav").innerHTML=[["home","home","Mokytis","Learn"],["review","rev","Kartoti","Review"],["sounds","wave","Garsai","Sounds"],["teacher","team","Mokytoja","Teacher"]].map(n=>`<a href="#${n[0]}" class="${nv===n[0]?"on":""}">${ic(n[1])}<span>${n[2]}</span><small>${n[3]}</small></a>`).join("");
+ document.body.classList.toggle("focus",!!M)}
+function route(){const h=(location.hash||"").slice(1);M=null;HEARD="";view=UNIT(h)||["review","sounds","teacher","home"].includes(h)?h:"home";render();window.scrollTo(0,0)}
+function go(h){if(location.hash.slice(1)===h)route();else location.hash=h}
+
+/* ---------- Quiz engine ---------- */
+function pool(id){const x=IT[id];let p=unitIds(x.u).filter(i=>IT[i].k===x.k&&i!==id);if(p.length<4)p=p.concat(Object.keys(IT).filter(i=>IT[i].k===x.k&&i!==id&&IT[i].u!==x.u));return p}
+function prepQ(){const q=M.qs[M.i],x=get(q.id);M.ans=null;HEARD="";
+ if(q.t==="lt2en"||q.t==="en2lt"||q.t==="listen"){const f=q.t==="lt2en"?"en":"lt";const seen=new Set([x[f]]);const ds=[];for(const i of shuf(pool(q.id))){const d=get(i);if(!seen.has(d[f])){seen.add(d[f]);ds.push(d)}if(ds.length===3)break}q.opts=shuf([x,...ds]).map(o=>({id:o.id,txt:o[f]}))}
+ if(q.t==="build"){const words=x.lt.split(/\s+/);const extra=[...new Set(shuf(pool(q.id)).flatMap(i=>get(i).lt.split(/\s+/)))].filter(w=>!words.includes(w)).slice(0,2);q.tiles=shuf([...words,...extra]).map(t=>({t,u:false}));q.built=[];q.key=words.join(" ")}}
+function startQuiz(ids,u){if(!ids.length){toast("Nothing to practise yet.");return}
+ const qs=ids.map(id=>{const k=IT[id].k;const ts=k==="w"?["lt2en","en2lt","listen","lt2en"]:["build","build","speak","lt2en"];return{id,t:ts[Math.random()*ts.length|0]}});
+ M={type:"quiz",qs,i:0,score:0,xp:0,u};prepQ();render();window.scrollTo(0,0)}
+function quizFor(u){const ids=unitIds(u);return shuf([...shuf(ids.filter(i=>IT[i].k==="w")).slice(0,8),...shuf(ids.filter(i=>IT[i].k==="s")).slice(0,4)])}
+function answer(ok,k){const q=M.qs[M.i];M.ans={ok,k};if(ok){M.score++;M.xp+=q.t==="speak"?5:10}grade(q.id,ok);save();render()}
+function finish(){const n=M.qs.length,pct=Math.round(M.score/n*100);if(M.u)S.best[M.u]=Math.max(S.best[M.u]||0,pct);addXP(M.xp);M={type:"done",pct,score:M.score,n,xp:M.xp,u:M.u};render();window.scrollTo(0,0)}
+
+/* ---------- Actions ---------- */
+const ACT={
+ cards:b=>{const u=b.dataset.u;M={type:"cards",u,list:unitIds(u).filter(i=>IT[i].k==="w"),i:0,flip:false};HEARD="";render();window.scrollTo(0,0)},
+ flip:()=>{M.flip=!M.flip;render()},
+ next:()=>{const id=M.list[M.i];if(!S.srs[id])S.srs[id]={b:0,due:Date.now()};HEARD="";if(M.i<M.list.length-1){M.i++;M.flip=false;save();render()}else{save();startQuiz(quizFor(M.u),M.u)}},
+ prev:()=>{if(M.i>0){M.i--;M.flip=false;HEARD="";render()}},
+ quiz:b=>startQuiz(quizFor(b.dataset.u),b.dataset.u),
+ speakall:b=>{const ids=shuf(unitIds(b.dataset.u)).slice(0,10);M={type:"quiz",qs:ids.map(id=>({id,t:"speak"})),i:0,score:0,xp:0,u:null};prepQ();render();window.scrollTo(0,0)},
+ review:()=>startQuiz(dueIds().slice(0,15),null),
+ exit:()=>{M=null;HEARD="";render();window.scrollTo(0,0)},
+ say:b=>{if(b.dataset.t)say(b.dataset.t);else sayItem(b.dataset.id)},
+ live:b=>liveRecord(b.dataset.id,b),
+ delrec:b=>delRec(b.dataset.id),
+ hear:b=>hear(get(b.dataset.id).lt),
+ flag:b=>toggleFlag(b.dataset.id),
+ pick:b=>{if(M.ans)return;const q=M.qs[M.i],k=+b.dataset.k;answer(q.opts[k].id===q.id||q.opts[k].txt===q.opts.find(o=>o.id===q.id).txt,k)},
+ bld:b=>{const q=M.qs[M.i],k=+b.dataset.k;if(M.ans||q.tiles[k].u)return;q.tiles[k].u=true;q.built.push(k);render()},
+ unb:b=>{const q=M.qs[M.i],k=+b.dataset.k;if(M.ans)return;q.tiles[q.built[k]].u=false;q.built.splice(k,1);render()},
+ chk:()=>{const q=M.qs[M.i];const said=q.built.map(i=>q.tiles[i].t).join(" ");answer(norm(said)===norm(q.key)||said===get(q.id).lt,-1)},
+ self:b=>answer(b.dataset.ok==="1",-1),
+ nextq:()=>{M.i++;if(M.i>=M.qs.length)finish();else{prepQ();render();window.scrollTo(0,0)}},
+ voice:b=>{S.voice=b.dataset.v;save();render()},
+ rate:b=>{S.rate=+b.dataset.v;save();render()},
+ tab:b=>{T.tab=b.dataset.t;T.edit=null;render()},
+ tu:b=>{T.u=b.dataset.u;T.edit=null;render()},
+ edit:b=>{T.edit=b.dataset.id;render();const f=$("#f-lt");if(f)f.focus()},
+ cancel:()=>{T.edit=null;render()},
+ sfix:b=>{const id=b.dataset.id,o=IT[id],lt=$("#f-lt").value.trim(),en=$("#f-en").value.trim(),note=$("#f-note").value.trim();
+  const p=FIX[id]||{},pr=$("#f-pr").value.trim();const f={id,at:Date.now(),ok:!!p.ok};if(p.rec)f.rec=p.rec;if(pr)f.pr=pr;if(lt&&lt!==o.lt)f.lt=lt;if(en&&en!==o.en)f.en=en;if(note!==o.note)f.note=note;
+  FIX[id]=f;putFix(id);T.edit=null;toast("Išsaugota. Saved.");render()},
+ rfix:b=>{const id=b.dataset.id,p=FIX[id]||{};const f={id,at:Date.now()};if(p.ok)f.ok=true;if(p.rec)f.rec=p.rec;if(p.pr)f.pr=p.pr;if(f.ok||f.rec||f.pr)FIX[id]=f;else delete FIX[id];putFix(id);T.edit=null;render()},
+ verify:b=>{const id=b.dataset.id;const f=Object.assign({id},FIX[id]||{});f.ok=!f.ok;f.at=Date.now();FIX[id]=f;putFix(id);render()},
+ resolve:b=>toggleFlag(b.dataset.id),
+ kstart:b=>{const u=b.dataset.u;const list=u==="due"?dueIds().slice(0,20):shuf(unitIds(u));if(!list.length){toast("Nėra ką kartoti. Nothing due.");return}T.k={list,i:0,show:false,good:0};render()},
+ kshow:()=>{T.k.show=true;render()},
+ kgrade:b=>{const ok=b.dataset.ok==="1",k=T.k;grade(k.list[k.i],ok);if(ok){k.good++;addXP(5)}else save();k.i++;k.show=false;render()},
+ kend:()=>{T.k=null;render()}
+};
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b)});
+document.addEventListener("keydown",e=>{if(M&&M.type==="cards"&&!e.target.closest("input,textarea")){if(e.key==="ArrowRight")ACT.next();else if(e.key==="ArrowLeft")ACT.prev();else if(e.key===" "&&!e.target.closest("button")){e.preventDefault();ACT.flip()}}});
+document.addEventListener("change",async e=>{const inp=e.target.closest&&e.target.closest("input[data-rec]");if(!inp||!inp.files||!inp.files[0])return;const id=inp.dataset.rec,file=inp.files[0];inp.value="";
+ if(file.size>8e6){toast(recErr("long"));return}toast("Apdorojama… Processing…");
+ try{await storeRec(id,await toDataURL(await shrink(file)));toast("Įrašyta! Recorded.")}catch(err){toast(recErr(err))}});
+window.addEventListener("hashchange",route);
+route();
+connect();
+if(!framed&&location.protocol==="https:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
