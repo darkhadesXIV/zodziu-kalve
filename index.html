@@ -139,6 +139,19 @@ body.focus .nav{display:none}body.focus{padding-bottom:24px}
 .toast{position:fixed;top:64px;left:50%;transform:translate(-50%,-20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;font-size:15px;max-width:calc(100% - 32px);pointer-events:none;transition:.25s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .muted{color:var(--mute);font-size:14px}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(4,14,10,.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.modal[hidden]{display:none}
+.mbox{background:var(--card);color:var(--ink);border-radius:20px;padding:20px;width:100%;max-width:520px;box-shadow:0 12px 40px rgba(0,0,0,.35);margin-bottom:env(safe-area-inset-bottom)}
+.mbox .lt{font-size:30px;line-height:1.1;margin:2px 0 2px}
+.mbox .row{margin-top:12px}
+.wave{display:block;width:100%;height:96px;background:var(--g);border-radius:14px;margin:14px 0 10px}
+.rstate{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--r);margin:14px 0 0}
+.rstate.ok{color:var(--g2)}
+.rstate b{font-variant-numeric:tabular-nums}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--r);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+body.modal-on{overflow:hidden}
+@media(min-width:700px){.modal{align-items:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -146,6 +159,7 @@ body.focus .nav{display:none}body.focus{padding-bottom:24px}
 <header class="top"><span class="brand">Žodžių kalvė</span><span class="chip" id="st"></span><span class="chip" id="xp"></span></header>
 <main id="app"><div class="wrap"><p style="padding:40px 0">Loading lessons…</p></div></main>
 <nav class="nav" id="nav"></nav>
+<div class="modal" id="modal" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 {
@@ -289,15 +303,52 @@ function delRec(id){const f=Object.assign({},FIX[id]||{});delete f.rec;f.at=Date
  if(db)db.doc("audio/"+id).delete().catch(()=>{});else{try{localStorage.removeItem("zk1aud_"+id)}catch(e){}}
  const keep=f.lt||f.en||f.note!=null||f.ok||f.pr;if(keep)FIX[id]=f;else delete FIX[id];putFix(id);render()}
 const recErr=e=>e==="long"?"Per ilgas įrašas: iki 10 sekundžių. Keep it under 10 seconds.":e==="quota"?"Telefone nebėra vietos. No space left on this phone.":"Nepavyko perskaityti failo. Could not read this audio file.";
-let liveRec=null;
+/* Recording modal: live microphone (standalone copy) or a picked file (inside Claude). Nothing is saved until Priimti. */
 const canLive=()=>!framed&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!window.MediaRecorder;
-async function liveRecord(id,b){
- if(liveRec){liveRec.stop();return}
- try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const m=recMime();const r=new MediaRecorder(s,m?{mimeType:m}:{}),ch=[];
-  r.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
-  r.onstop=async()=>{s.getTracks().forEach(t=>t.stop());liveRec=null;try{const raw=new Blob(ch,{type:r.mimeType});await storeRec(id,await toDataURL(await shrink(raw)));toast("Įrašyta! Recorded.")}catch(e){toast(recErr(e));render()}};
-  r.start();liveRec=r;b.classList.add("on");toast("Kalbėkite. Spauskite dar kartą, kai baigsite. Speak, then tap again.")}
- catch(e){toast("Mikrofonas neleidžiamas. Microphone not allowed.")}}
+const reduceMo=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+const RM={id:null,phase:"",data:"",peaks:null,err:"",stream:null,rec:null,ac:null,an:null,raf:0,timer:0,t0:0,acceptAfter:false,cancel:false,lv:[]};
+function rmOpen(id){Object.assign(RM,{id,phase:"",data:"",peaks:null,err:"",acceptAfter:false,cancel:false});$("#modal").hidden=false;document.body.classList.add("modal-on")}
+function rmCleanup(){cancelAnimationFrame(RM.raf);clearTimeout(RM.timer);if(RM.stream){RM.stream.getTracks().forEach(t=>t.stop());RM.stream=null}if(RM.ac){RM.ac.close().catch(()=>{});RM.ac=null}RM.an=null}
+function rmClose(){RM.cancel=true;if(RM.rec&&RM.rec.state==="recording")RM.rec.stop();rmCleanup();try{if(curAudio)curAudio.pause()}catch(e){}
+ const m=$("#modal");m.hidden=true;m.innerHTML="";document.body.classList.remove("modal-on");RM.id=null;render()}
+function cvs(){const c=$("#wave");if(!c)return null;const r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return{g,w,h}}
+function bars(lv){const o=cvs();if(!o)return;const{g,w,h}=o,bw=w/lv.length;g.fillStyle="#f4c430";lv.forEach((v,i)=>{const bh=Math.max(3,v*(h-14));g.fillRect(i*bw+1.5,(h-bh)/2,Math.max(1,bw-3),bh)})}
+function rmDraw(){const m=$("#modal");if(!RM.id)return;const x=get(RM.id),ph=RM.phase;
+ const fileBtn=`<label class="btn">${ic("mic")} Iš naujo<input type="file" accept="audio/*" capture data-rec="${RM.id}"></label>`;
+ const redo=canLive()?`<button class="btn" data-act="rmredo">${ic("mic")} Iš naujo</button>`:fileBtn;
+ let body="";
+ if(ph==="rec")body=`<div class="rstate"><span class="dot"></span>Įrašoma… <b id="rtime">0,0 s</b></div>${reduceMo?"":'<canvas class="wave" id="wave"></canvas>'}<p class="muted">Pasakykite žodį aiškiai, tada spauskite „Priimti“. Norėdami pirma pasiklausyti, spauskite „Sustabdyti“.<br>Say it clearly, then tap Accept. Tap Stop to listen first.</p><div class="row"><button class="btn y" data-act="rmaccept">${ic("check")} Priimti</button><button class="btn" data-act="rmstop">Sustabdyti</button><button class="btn" data-act="rmcancel">Atšaukti</button></div>`;
+ else if(ph==="work"||ph==="save")body=`<p class="rstate ok">${ph==="save"?"Išsaugoma… Saving…":"Apdorojama… Processing…"}</p><canvas class="wave" id="wave"></canvas>`;
+ else if(ph==="review")body=`<canvas class="wave" id="wave"></canvas><p class="muted">Paklausykite. Jei gerai, spauskite „Priimti“: mokinys girdės šį įrašą.<br>Listen back. If it sounds right, Accept: the student will hear this recording.</p><div class="row"><button class="btn y" data-act="rmaccept">${ic("check")} Priimti</button><button class="btn g" data-act="rmplay">${ic("say")} Paklausyti</button>${redo}<button class="btn" data-act="rmcancel">Atšaukti</button></div>`;
+ else if(ph==="err")body=`<p class="rstate">${esc(RM.err)}</p><div class="row">${redo}<button class="btn" data-act="rmcancel">Atšaukti</button></div>`;
+ else body=`<p class="muted">Ruošiamas mikrofonas… Starting the microphone…</p><div class="row"><button class="btn" data-act="rmcancel">Atšaukti</button></div>`;
+ m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><p class="kicker">Tarimo įrašas · Pronunciation recording</p><h3 class="lt" id="mt">${esc(x.lt)}</h3><p class="en">${esc(x.en)}</p>${body}</div>`;
+ if(RM.peaks&&ph!=="rec")bars(RM.peaks);
+ const f=m.querySelector("[data-act=rmaccept],[data-act=rmredo],[data-act=rmcancel]");if(f)f.focus()}
+function rmErr(e){rmCleanup();RM.phase="err";RM.err=e==="mic"?"Mikrofonas neleidžiamas. Microphone not allowed.":recErr(e);rmDraw()}
+async function rmReview(blob){const small=await shrink(blob);const data=await toDataURL(small);if(data.length>9e5)throw "long";RM.data=data;RM.peaks=null;
+ try{const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();const ab=await ac.decodeAudioData(await small.arrayBuffer());ac.close().catch(()=>{});
+  const d=ab.getChannelData(0),n=48,step=Math.max(1,Math.floor(d.length/n)),pk=[];for(let i=0;i<n;i++){let m=0;for(let j=i*step;j<Math.min(d.length,(i+1)*step);j++){const v=Math.abs(d[j]);if(v>m)m=v}pk.push(m)}
+  const mx=Math.max(...pk)||1;RM.peaks=pk.map(v=>v/mx)}catch(e){}
+ if(!RM.id||RM.cancel)return;RM.phase="review";rmDraw()}
+function rmLoop(){const buf=RM.an?new Uint8Array(RM.an.fftSize):null;RM.lv=Array(48).fill(0);
+ const step=()=>{if(RM.phase!=="rec")return;const t=$("#rtime");if(t)t.textContent=((Date.now()-RM.t0)/1000).toFixed(1).replace(".",",")+" s";
+  if(buf&&!reduceMo){RM.an.getByteTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;s+=d*d}RM.lv.push(Math.min(1,Math.sqrt(s/buf.length)*4));RM.lv.shift();bars(RM.lv)}
+  RM.raf=requestAnimationFrame(step)};step()}
+async function rmLive(){rmCleanup();Object.assign(RM,{phase:"",data:"",peaks:null,acceptAfter:false,cancel:false});rmDraw();
+ let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){rmErr("mic");return}
+ if(!RM.id||RM.cancel){s.getTracks().forEach(t=>t.stop());return}
+ RM.stream=s;try{const AC=window.AudioContext||window.webkitAudioContext;RM.ac=new AC();RM.an=RM.ac.createAnalyser();RM.an.fftSize=1024;RM.ac.createMediaStreamSource(s).connect(RM.an)}catch(e){RM.an=null}
+ const m=recMime(),r=new MediaRecorder(s,m?{mimeType:m}:{}),ch=[];RM.rec=r;
+ r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ r.onstop=async()=>{rmCleanup();if(!RM.id||RM.cancel)return;RM.phase="work";rmDraw();
+  try{await rmReview(new Blob(ch,{type:r.mimeType||"audio/webm"}));if(RM.acceptAfter&&RM.phase==="review")rmAccept()}catch(e){rmErr(e)}};
+ r.start();RM.t0=Date.now();RM.phase="rec";rmDraw();rmLoop();RM.timer=setTimeout(()=>{if(r.state==="recording")r.stop()},10000)}
+function rmAccept(){if(RM.phase==="rec"){RM.acceptAfter=true;if(RM.rec&&RM.rec.state==="recording")RM.rec.stop();return}
+ if(RM.phase!=="review"||!RM.data)return;RM.phase="save";rmDraw();
+ storeRec(RM.id,RM.data).then(()=>{toast("Įrašyta! Recorded.");rmClose()}).catch(rmErr)}
+async function rmFile(id,file){if(!RM.id)rmOpen(id);RM.phase="work";rmDraw();
+ try{if(file.size>8e6)throw "long";await rmReview(file)}catch(e){rmErr(e)}}
 const NR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let framed=true;try{framed=window.self!==window.top}catch(e){}
 const nativeRec=!!NR&&!framed;
@@ -482,7 +533,12 @@ const ACT={
  review:()=>startQuiz(dueIds().slice(0,15),null),
  exit:()=>{M=null;HEARD="";render();window.scrollTo(0,0)},
  say:b=>{if(b.dataset.t)say(b.dataset.t);else sayItem(b.dataset.id)},
- live:b=>liveRecord(b.dataset.id,b),
+ live:b=>{rmOpen(b.dataset.id);rmLive()},
+ rmaccept:()=>rmAccept(),
+ rmstop:()=>{if(RM.rec&&RM.rec.state==="recording")RM.rec.stop()},
+ rmredo:()=>rmLive(),
+ rmplay:()=>{if(RM.data)playSrc(RM.data)},
+ rmcancel:()=>rmClose(),
  delrec:b=>delRec(b.dataset.id),
  hear:b=>hear(get(b.dataset.id).lt),
  flag:b=>toggleFlag(b.dataset.id),
@@ -510,10 +566,8 @@ const ACT={
  kend:()=>{T.k=null;render()}
 };
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b)});
-document.addEventListener("keydown",e=>{if(M&&M.type==="cards"&&!e.target.closest("input,textarea")){if(e.key==="ArrowRight")ACT.next();else if(e.key==="ArrowLeft")ACT.prev();else if(e.key===" "&&!e.target.closest("button")){e.preventDefault();ACT.flip()}}});
-document.addEventListener("change",async e=>{const inp=e.target.closest&&e.target.closest("input[data-rec]");if(!inp||!inp.files||!inp.files[0])return;const id=inp.dataset.rec,file=inp.files[0];inp.value="";
- if(file.size>8e6){toast(recErr("long"));return}toast("Apdorojama… Processing…");
- try{await storeRec(id,await toDataURL(await shrink(file)));toast("Įrašyta! Recorded.")}catch(err){toast(recErr(err))}});
+document.addEventListener("keydown",e=>{if(RM.id){if(e.key==="Escape")rmClose();return}if(M&&M.type==="cards"&&!e.target.closest("input,textarea")){if(e.key==="ArrowRight")ACT.next();else if(e.key==="ArrowLeft")ACT.prev();else if(e.key===" "&&!e.target.closest("button")){e.preventDefault();ACT.flip()}}});
+document.addEventListener("change",e=>{const inp=e.target.closest&&e.target.closest("input[data-rec]");if(!inp||!inp.files||!inp.files[0])return;const id=inp.dataset.rec,file=inp.files[0];inp.value="";rmFile(id,file)});
 window.addEventListener("hashchange",route);
 route();
 connect();
