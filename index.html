@@ -37,6 +37,7 @@ button:disabled{opacity:.45;cursor:default}
 .tcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 14px 14px}.tcard .ucard{border:0;padding:14px 0 10px;background:none;grid-template-columns:52px minmax(0,1fr) auto}.tcard .kicker{font-size:14px}
 .steps{display:flex;flex-wrap:wrap;gap:8px}.step{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:700;text-align:start;line-height:1.2}.step small{display:block;font-weight:400;color:var(--mute)}.step.done{border-color:var(--ok)}.step svg{color:var(--ok)}
 .tlink{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;text-align:start;background:var(--soft);border:0;border-radius:12px;padding:10px 14px;margin:0 0 8px}
+.where{font-size:15px;margin:6px 0 10px}.hero .where{color:inherit;opacity:.85}.qbar.pg{grid-template-columns:auto 1fr}.qbar.pg .where{margin:0}.row.last{margin:22px 0 10px}.row.last .btn{flex:1}.path{margin-top:18px}.path h3{margin:0 0 10px}.pair{border-inline-start:3px solid var(--line);padding-inline-start:12px;margin:0 0 18px}.pair .kicker{margin:8px 0 4px}
 .btn.danger{border-color:var(--r);color:var(--r)}
 .btn.on{background:var(--y);color:var(--yi);border-color:var(--y)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -579,6 +580,25 @@ const talkOf=id=>TALK.find(c=>c.id===id),turnOf=id=>+id.split(/[abv]/)[1];
 /* A talk is ready once its lessons are passed at 80%, the same bar the home screen uses. */
 const passed=u=>(S.best[u]||0)>=80,path=(c,seen=new Set())=>{for(const u of c.need){const d=UNIT(u).talk;if(d)path(talkOf(d),seen);else seen.add(u)}seen.add(c.u);return [...seen]},ready=c=>path(c).every(passed);
 
+/* ---------- Guided path ----------
+   A chapter is one conversation plus its lessons. Each lesson has four steps: basics, words, lines, practice (80% finishes the lesson). The talk comes last.
+   S.step marks finished steps (u1b, u1w, u1s, t1). S.path {c, us} is the chapter in progress; without it, the first unfinished chapter. Nothing is locked. */
+const KS=["b","w","s","p"],KN={b:"Basics",w:"Words",s:"Lines",p:"Practice",t:"Conversation"};
+const marks=()=>S.step||(S.step={});
+const done=(u,k)=>k==="t"?!!marks()[u]:passed(u)||k!=="p"&&(!!marks()[u+k]||k==="w"&&unitIds(u).filter(i=>IT[i].k==="w").every(i=>S.srs[i]));
+const owner=u=>TALK.find(c=>path(c).includes(u)),pathUnits=()=>[...new Set(TALK.flatMap(c=>path(c)))];
+const usual=c=>({c,us:path(c).filter(u=>owner(u)===c||!passed(u))});
+const first=()=>{const c=TALK.find(c=>!done(c.id,"t"));return c?usual(c):null};
+function chap(){const p=S.path,c=p&&talkOf(p.c);if(c&&!done(c.id,"t")&&Array.isArray(p.us)){const us=path(c).filter(u=>p.us.includes(u));if(us.length)return{c,us}}return first()}
+const stepsOf=h=>[...h.us.flatMap(u=>KS.map(k=>({u,k}))),{u:h.c.id,k:"t"}];
+/* The step after (u,k): the rest of that lesson first, then the path. Called with nothing, it is the next step overall. */
+function nextStep(u,k){const l=u&&UNIT(u)&&KS.slice(KS.indexOf(k)+1).find(j=>!done(u,j));if(l)return{u,k:l};
+ const h=chap();return h&&stepsOf(h).find(s=>!done(s.u,s.k)&&!(s.u===u&&s.k===k))||null}
+const stepName=s=>`${KN[s.k]} · ${s.k==="t"?talkOf(s.u).en:UNIT(s.u).en}`;
+function where(u,k){const h=chap();if(!h)return"";const a=stepsOf(h),i=a.findIndex(s=>s.u===u&&s.k===k);return i<0?"":`${h.c.en} · step ${i+1} of ${a.length}`}
+const whereP=(u,k)=>{const w=u&&where(u,k);return w?`<p class="kicker where">${esc(w)}</p>`:""};
+const stepBtn=(s,pre,d,cls)=>s?`<button class="btn ${cls||"y"}" data-act="step" data-u="${s.u}" data-k="${s.k}"${d?` data-d="${d}"`:""}>${pre}${esc(stepName(s))}</button>`:"";
+
 /* ---------- State ---------- */
 let S=Object.assign({xp:0,streak:0,day:"",srs:{},best:{},talk:{},rate:0.85,voice:"auto",at:0},ld("zk1",{}));
 let FIX=ld("zk1fix",{}),FLAG=ld("zk1flag",{}),EXTRA={};
@@ -789,7 +809,7 @@ async function exportAll(){if(busy)return;busy=true;
   await chunks(Object.keys(FIX).filter(id=>FIX[id].rec),async id=>{const d=await loadRec(id);if(d)audio[id]=d;else lost++});
   if(!Object.keys(FIX).length&&!Object.keys(EXTRA).length&&!Object.keys(FLAG).length&&!hasProgress(S)){toast("Dar nėra ką eksportuoti. Nothing to export yet.");return}
   const now=new Date(),z=n=>String(n).padStart(2,"0"),name="zodziu-kalve-"+now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+"-"+z(now.getHours())+z(now.getMinutes())+".json";
-  const blob=new Blob([JSON.stringify({app:"zodziu-kalve",v:1,at:now.getTime(),extra:EXTRA,fixes:FIX,flags:FLAG,audio,progress:{xp:S.xp,streak:S.streak,day:S.day,srs:S.srs,best:S.best,talk:S.talk}})],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({app:"zodziu-kalve",v:1,at:now.getTime(),extra:EXTRA,fixes:FIX,flags:FLAG,audio,progress:{xp:S.xp,streak:S.streak,day:S.day,srs:S.srs,best:S.best,talk:S.talk,step:marks(),path:S.path||null}})],{type:"application/json"});
   if(SAVER)await SAVER.save({filename:name,data:blob});
   else{const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
   st("zk1exp",now.getTime());if(!typing())render();
@@ -815,6 +835,8 @@ function readBackup(t){let j;try{j=JSON.parse(t)}catch(e){throw "bad"}
  for(const [id,r] of Object.entries(obj(p.srs)))if(known(id)&&r)q.srs[id]={b:Math.min(7,Math.max(0,Math.round(num(r.b)))),due:num(r.due)};
  for(const [id,b] of Object.entries(obj(p.best)))if(UNIT(id))q.best[id]=Math.min(100,Math.max(0,Math.round(num(b))));
  if(p.talk){q.talk={};for(const c of TALK)for(const k of [c.id,c.id+"e"]){const b=num(obj(p.talk)[k],-1);if(b>=0)q.talk[k]=Math.min(c.o.length,Math.round(b))}}
+ if(p.step){q.step={};for(const [k,v] of Object.entries(obj(p.step)))if(v&&(talkOf(k)||/^u\d+[bws]$/.test(k)&&UNIT(k.slice(0,-1))))q.step[k]=1;
+  const h=obj(p.path),c=talkOf(h.c);q.path=c&&Array.isArray(h.us)?{c:c.id,us:path(c).filter(u=>h.us.includes(u))}:null}
  if(hasProgress(q))d.progress=q;return d}
 function imClose(){IM.d=null;const m=$("#modal");m.hidden=true;m.innerHTML="";document.body.classList.remove("modal-on");render()}
 function imDraw(){const d=IM.d,m=$("#modal"),fx=Object.values(d.fixes),n=k=>fx.filter(k).length;
@@ -859,10 +881,20 @@ const badges=x=>(x.ok?'<span class="badge">patikrinta</span>':"")+(x.fx?'<span c
 const altLine=(x,l)=>x.alts.length?`<div class="alt">${l} ${x.alts.map(esc).join(" · ")}</div>`:"";
 const prHint=x=>x.pr?`<div class="pr">Tarimas: ${esc(x.pr)}</div>`:"";
 let HT="l";
+function vPage(){const u=UNIT(M.u),k=M.k,ids=unitIds(u.id),n=nextStep(u.id,k),R=f=>`<div class="list">${ids.filter(f).map(itemRow).join("")}</div>`;
+ const c=u.talk&&talkOf(u.talk),body=k==="b"?`<p>${esc(u.intro)}</p><div class="panel basics"><h3>${u.gram[0]}</h3>${u.gram[1]}</div>${u.id==="u1"?`<details class="gram"><summary>How Lithuanian letters sound</summary><div class="list">${SND.map(sndRow).join("")}</div></details>`:""}`
+  :c?`<p class="muted">Tap the speaker and say each line aloud. You will hear these in the conversation.</p>${c.o.map(i=>`<div class="pair"><p class="kicker">${esc(c.who)} says</p>${itemRow(c.id+"a"+i)}<p class="kicker">You answer</p>${itemRow(c.id+"b"+i)}</div>`).join("")}${ids.some(i=>IT[i].x&&IT[i].k==="s")?`<h2>From your teacher</h2>${R(i=>IT[i].x&&IT[i].k==="s")}`:""}`
+  :`<p class="muted">Tap the speaker and say each line aloud. The practice uses them next.</p>${R(i=>IT[i].k==="s")}`;
+ return `<div class="wrap"><div class="qbar pg"><button class="ib" data-act="exit" aria-label="Close">${ic("x")}</button>${whereP(u.id,k)}</div><h1>${KN[k]}</h1><p class="muted">${esc(u.lt)} · ${esc(u.en)}</p>${body}<div class="row last">${n?stepBtn(n,"Next: ",u.id+k):`<button class="btn y" data-act="step" data-d="${u.id+k}">Done</button>`}</div></div>`}
+function pathPanel(){const h=chap();if(!h)return `<div class="panel path"><h3>Path complete</h3><p class="muted">Every conversation is done. Try them on the harder level, or take a side quest below.</p></div>`;
+ const f=first(),other=f.c!==h.c,xm=talkOf("t6"),d=new Date(),k6=!done("t6","t")&&h.c!==xm&&d.getMonth()===11&&d.getDate()<=26;
+ return `<div class="panel path"><p class="kicker">Chapter ${TALK.indexOf(h.c)+1} of ${TALK.length}</p><h3>${esc(h.c.en)}</h3><div class="steps">${h.us.map(u=>{const n=KS.filter(k=>done(u,k)).length,x=UNIT(u);return `<button class="step${n===4?" done":""}" data-go="${u}">${n===4?ic("check"):""}<span>${esc(x.en)}<small>${n} of 4 steps</small></span></button>`}).join("")}<button class="step" data-act="talk" data-id="${h.c.id}">${ic("talk")}<span>${esc(h.c.lt)}<small>the conversation</small></span></button></div>
+${k6?`<button class="btn wide" data-act="chap" data-c="t6" data-short="1">Kūčios is close: do that lesson first (5 steps)</button>`:""}${other?`<button class="btn wide" data-act="chap" data-c="">Back to the usual order</button>`:""}</div>`}
+const sndRow=s=>`<div class="snd"><b>${esc(s[0])}</b><div><p>${esc(s[1])}</p><i>${esc(s[2])}: ${esc(s[3])}</i></div><button class="ib" data-act="say" data-t="${esc(s[2])}" aria-label="Listen">${ic("say")}</button></div>`;
 const steps=c=>path(c).map(id=>{const u=UNIT(id);return `<button class="step${passed(id)?" done":""}" data-go="${id}">${passed(id)?ic("check"):""}<span>${esc(u.lt)}<small>${esc(u.en)}${passed(id)?"":S.best[id]!=null?` · best ${S.best[id]}%`:""}</small></span></button>`}).join("");
 const talkBest=c=>[["e","Easier"],["","Harder"]].filter(l=>S.talk[c.id+l[0]]!=null).map(l=>`${l[1]} ${S.talk[c.id+l[0]]} of ${c.o.length}`).join(" · ");
-function vTalks(){const c=TALK.find(c=>!ready(c)),nx=c&&path(c).find(u=>!passed(u));
- return `<p class="muted">Everyday talk with the family. Pass the lessons under a talk (80%) and you will know every line in it. You can still try any talk early.</p>${nx?`<button class="btn y wide" data-go="${nx}" style="margin:0 0 14px">Next step: ${esc(UNIT(nx).en)}</button>`:""}
+function vTalks(){
+ return `<p class="muted">Everyday talk with the family. Pass the lessons under a talk (80%) and you will know every line in it. You can still try any talk early.</p>
 <div class="units">${TALK.map(c=>{const b=talkBest(c);return `<div class="tcard"><button class="ucard" data-act="talk" data-id="${c.id}"><span class="ico">${ic(c.ic,"i")}</span><span><h3>${esc(c.lt)}</h3><p style="margin-bottom:0">${esc(c.en)}${b?" · "+b:""}</p></span>${ready(c)?'<span class="badge">Ready</span>':""}</button><p class="kicker">${ready(c)?"You have passed:":"Learn first:"}</p><div class="steps">${steps(c)}</div></div>`}).join("")}</div>`}
 /* Replies on offer. Harder: grammar traps the teacher has not switched off or accepted. Easier: replies that belong to another question. */
 const TN=()=>talkOf(M.id).o[M.i];
@@ -871,17 +903,17 @@ function talkO(){const c=talkOf(M.id),n=TN(),x=get(c.id+"b"+n),right=[x.lt,...x.
  M.o=shuf([{t:x.lt,ok:true},...w.filter(w=>!right.includes(norm(w.t)))]);M.bad=[];M.ans=null;M.tr=M.easy;HEARD=""}
 function vTalk(){const c=talkOf(M.id),n=c.o.length,I=(r,i)=>get(c.id+r+c.o[i]);
  const bar=`<div class="qbar"><button class="ib" data-act="exit" aria-label="Close">${ic("x")}</button><div class="pbar"><i style="width:${Math.max(0,M.i)/n*100}%"></i></div><span>${Math.min(Math.max(1,M.i+1),n)}/${n}</span></div>`;
- if(M.i<0)return `<div class="wrap">${bar}<h1>${esc(c.lt)}</h1><p class="muted">${esc(c.en)}</p><p>${esc(c.about)}</p><div class="panel"><h3>${ready(c)?"You are ready for this":"Lessons that prepare you"}</h3>${ready(c)?"":`<p class="muted">Every line comes from these lessons. Pass them first and the talk will be much easier.</p>`}<div class="steps">${steps(c)}</div></div><button class="btn y wide" data-act="tstart" data-e="1">Easier: choose by meaning</button><p class="muted" style="margin:6px 0 0">You see the English. Only one reply makes sense.</p><button class="btn wide" data-act="tstart" data-e="">Harder: watch the grammar</button><p class="muted" style="margin:6px 0 0">All three replies look alike. Only one is correct Lithuanian for you.</p></div>`;
+ if(M.i<0)return `<div class="wrap">${bar}${whereP(c.id,"t")}<h1>${esc(c.lt)}</h1><p class="muted">${esc(c.en)}</p><p>${esc(c.about)}</p><div class="panel"><h3>${ready(c)?"You are ready for this":"Lessons that prepare you"}</h3>${ready(c)?"":`<p class="muted">Every line comes from these lessons. Pass them first and the talk will be much easier.</p>`}<div class="steps">${steps(c)}</div>${!ready(c)&&!done(c.id,"t")&&(chap()||{}).c!==c?`<button class="btn wide" data-act="chap" data-c="${c.id}">Guide me to this one first</button>`:""}</div><button class="btn y wide" data-act="tstart" data-e="1">Easier: choose by meaning</button><p class="muted" style="margin:6px 0 0">You see the English. Only one reply makes sense.</p><button class="btn wide" data-act="tstart" data-e="">Harder: watch the grammar</button><p class="muted" style="margin:6px 0 0">All three replies look alike. Only one is correct Lithuanian for you.</p></div>`;
  const line=(i,tr)=>{const x=I("a",i);return `<div class="bub">${sayBtn(x.id)}<div><small>${esc(c.who)}</small><div class="lt">${esc(x.lt)}</div>${tr?`<div class="en">${esc(x.en)}</div>`:""}</div></div>`};
  const mine=i=>{const x=I("b",i);return `<div class="bub me">${sayBtn(x.id)}<div><small>You</small><div class="lt">${esc(x.lt)}</div><div class="en">${esc(x.en)}</div>${altLine(x,"Also good:")}${x.note?`<div class="note">${esc(x.note)}</div>`:""}</div></div>`};
  let h=`<div class="wrap">${bar}<p class="kicker">${esc(c.lt)} · ${esc(c.en)}</p><div class="chat">`;
  for(let i=0;i<Math.min(M.i,n);i++)h+=line(i,true)+mine(i);
- if(M.i>=n)return h+`</div><div class="panel"><h3>${M.score===n?"Puiku! Not one slip.":"Baigta! Done."}</h3><p>${M.score} of ${n} right first time · +${M.xp} XP</p><p class="muted">Now try it aloud with your teacher: Mokytoja, Kartu.</p><div class="row"><button class="btn y" data-act="tstart" data-e="${M.easy?1:""}">Again</button>${M.easy?`<button class="btn" data-act="tstart" data-e="">Try the harder level</button>`:""}<button class="btn" data-act="exit">Done</button></div></div></div>`;
+ if(M.i>=n)return h+`</div><div class="panel"><h3>${M.score===n?"Puiku! Not one slip.":"Baigta! Done."}</h3><p>${M.score} of ${n} right first time · +${M.xp} XP</p><p class="muted">Now try it aloud with your teacher: Mokytoja, Kartu.</p><div class="row">${stepBtn(nextStep(c.id,"t"),"Next: ")}<button class="btn" data-act="tstart" data-e="${M.easy?1:""}">Again</button>${M.easy?`<button class="btn" data-act="tstart" data-e="">Try the harder level</button>`:""}<button class="btn" data-act="exit">Done</button></div></div></div>`;
  h+=line(M.i,M.tr||M.ans)+(M.ans?mine(M.i):"")+"</div>";const id=c.id+"b"+c.o[M.i];
  if(M.ans)return h+`<div class="row" style="margin-top:12px"><button class="btn" data-act="hear" data-id="${id}">${ic("mic")} Speak</button><button class="btn${FLAG[id]?" on":""}" data-act="flag" data-id="${id}">${ic("flag")} ${FLAG[id]?"Flagged":"Ask teacher"}</button></div><div class="heard" id="heard">${HEARD}</div><button class="btn y wide" data-act="tnext" id="tn">Continue</button></div>`;
  return h+`${M.tr?"":`<button class="back" data-act="ttr">Show the English</button>`}<p class="kicker" style="margin-top:10px">Your reply</p><div class="opts" style="margin-top:6px">${M.o.map((o,k)=>{const no=M.bad.includes(k);return `<button class="opt${no?" no":""}" data-act="tpick" data-k="${k}" ${no?"disabled":""}>${esc(o.t)}${no?`<span class="why">${esc(o.why)}</span>`:""}</button>`}).join("")}</div></div>`}
 function vHome(){
- const r=rank(),next=U.find(u=>(S.best[u.id]||0)<80)||U[0],due=dueIds().length;
+ const r=rank(),nx=nextStep(),pu=pathUnits(),side=U.filter(u=>!pu.includes(u.id)),due=dueIds().length;
  return `<section class="hero"><svg class="art" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <g stroke="#f4c430" stroke-width="3" stroke-linecap="round" opacity=".55">${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,x=300,y=70;return `<line x1="${(x+Math.cos(a)*44).toFixed(1)}" y1="${(y+Math.sin(a)*44).toFixed(1)}" x2="${(x+Math.cos(a)*58).toFixed(1)}" y2="${(y+Math.sin(a)*58).toFixed(1)}"/>`}).join("")}</g>
 <circle cx="300" cy="70" r="36" fill="#f4c430"/>
@@ -892,31 +924,32 @@ function vHome(){
 <text x="110" y="52" font-size="34" opacity=".95">ą</text><text x="150" y="30" font-size="24" opacity=".7">ė</text><text x="182" y="62" font-size="30" opacity=".85">š</text><text x="214" y="36" font-size="20" opacity=".6">ž</text><text x="88" y="88" font-size="22" opacity=".6">ū</text></g></svg>
 <div class="wrap"><h1>Labas!</h1><p class="sub">Welcome to the word forge: Lithuanian for a speaker of English, Italian and Latin, one word at a time.</p>
 <div class="stats"><div><b>${S.xp}</b><span>XP</span></div><div><b>${S.streak}</b><span>day streak</span></div><div><b>${esc(r[1])}</b><span>${esc(r[2])}</span></div></div>
-<div class="row"><button class="btn y" data-go="${next.id}">Continue: ${esc(next.en)}</button>${due?`<button class="btn ghost" data-go="review">${due} to review</button>`:""}</div></div></section>
-<div class="wrap"><div class="seg" role="group" aria-label="Lessons or conversations" style="margin-top:22px"><button class="${HT==="l"?"on":""}" data-act="ht" data-t="l">Pamokos · Lessons</button><button class="${HT==="t"?"on":""}" data-act="ht" data-t="t">Pokalbiai · Talks</button></div>
-${HT==="t"?vTalks():`<div class="units">${[...U].map((u,i)=>{const m=Math.round(mastery(u.id)*100),hd=i===0?"<h2>Basics and themes</h2>":u.talk&&!U[i-1].talk?"<h2>For family talks</h2>":"";return hd+ `<button class="ucard" data-go="${u.id}"><span class="ico">${ic(u.ic,"i")}</span><span><h3>${esc(u.lt)}</h3><p>${esc(u.en)} · ${esc(u.tag)}${S.best[u.id]!=null?` · best ${S.best[u.id]}%`:""}</p><span class="pbar"><i style="width:${m}%"></i></span></span></button>`}).join("")}</div>`}
+${nx?`<p class="kicker where">${esc(where(nx.u,nx.k))}</p>`:""}<div class="row">${stepBtn(nx,"Continue: ")}${due?`<button class="btn ghost" data-go="review">${due} to review</button>`:""}</div></div></section>
+<div class="wrap">${pathPanel()}<div class="seg" role="group" aria-label="Lessons or conversations" style="margin-top:22px"><button class="${HT==="l"?"on":""}" data-act="ht" data-t="l">Pamokos · Lessons</button><button class="${HT==="t"?"on":""}" data-act="ht" data-t="t">Pokalbiai · Talks</button></div>
+${HT==="t"?vTalks():`<div class="units">${[...pu.map(UNIT),...side].map((u,i)=>{const m=Math.round(mastery(u.id)*100),hd=i===0?"<h2>Your path</h2>":u===side[0]?`<h2>Side quests</h2><p class="muted" style="margin:0 0 4px">No conversation needs these. Take one whenever you like.</p>`:"";return hd+ `<button class="ucard" data-go="${u.id}"><span class="ico">${ic(u.ic,"i")}</span><span><h3>${esc(u.lt)}</h3><p>${esc(u.en)} · ${esc(u.tag)}${S.best[u.id]!=null?` · best ${S.best[u.id]}%`:""}</p><span class="pbar"><i style="width:${m}%"></i></span></span></button>`}).join("")}</div>`}
 <p class="muted" style="margin-top:18px">The lessons were written by Claude, not a native speaker. Your teacher can correct any line and record her own pronunciation in teacher mode; items marked įrašas play her voice.</p></div>`}
 function itemRow(id){const x=get(id);return `<div class="item">${sayBtn(id)}<div><div class="lt">${esc(x.lt)}${badges(x)}</div>${prHint(x)}<div class="en">${esc(x.en)}</div>${x.note?`<div class="note">${esc(x.note)}</div>`:""}${altLine(x,"Also correct:")}</div>${flagBtn(id)}</div>`}
 function vUnit(u){const ids=unitIds(u.id);
  return `<div class="wrap"><button class="back" data-go="home">${ic("left")} Lessons</button>
 <div class="uhead"><span class="ico">${ic(u.ic)}</span><div><h1>${esc(u.lt)}</h1><p>${esc(u.en)} · ${esc(u.tag)}</p></div></div>
 <p>${esc(u.intro)}</p>${TALK.filter(c=>path(c).includes(u.id)).map(c=>`<button class="tlink" data-act="talk" data-id="${c.id}">${ic("talk")}<span>Prepares you for the talk <b>${esc(c.lt)}</b> (${esc(c.en)})</span></button>`).join("")}
-<div class="acts"><button class="btn y" data-act="cards" data-u="${u.id}">Learn the words</button><button class="btn g" data-act="quiz" data-u="${u.id}">Practice</button><button class="btn" data-act="speakall" data-u="${u.id}">${ic("mic")} Speaking drill</button></div>
+${(k=>k?`<div class="row">${stepBtn({u:u.id,k},"Continue: ")}</div>`:"")(KS.find(k=>!done(u.id,k)))}
+<div class="acts"><button class="btn" data-act="cards" data-u="${u.id}">Learn the words</button><button class="btn g" data-act="quiz" data-u="${u.id}">Practice</button><button class="btn" data-act="speakall" data-u="${u.id}">${ic("mic")} Speaking drill</button></div>
 <details class="gram"><summary>Grammar: ${u.gram[0]}</summary>${u.gram[1]}</details>
 <h2>Words</h2><div class="list">${ids.filter(i=>IT[i].k==="w").map(itemRow).join("")}</div>
 ${u.talk?`<h2>What they will say</h2><div class="list">${ids.filter(i=>IT[i].r==="a").map(itemRow).join("")}</div><h2>What you can answer</h2><div class="list">${ids.filter(i=>IT[i].k==="s"&&IT[i].r!=="a").map(itemRow).join("")}</div>`:`<h2>Sentences</h2><div class="list">${ids.filter(i=>IT[i].k==="s").map(itemRow).join("")}</div>`}
 <p class="muted" style="margin-top:14px">Tap the flag on anything you want to ask your teacher about.</p></div>`}
 function vCards(){const id=M.list[M.i],x=get(id),n=M.list.length;
- return `<div class="wrap"><div class="qbar"><button class="ib" data-act="exit" aria-label="Close">${ic("x")}</button><div class="pbar"><i style="width:${(M.i+1)/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>
+ return `<div class="wrap"><div class="qbar"><button class="ib" data-act="exit" aria-label="Close">${ic("x")}</button><div class="pbar"><i style="width:${(M.i+1)/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>${whereP(M.u,"w")}
 <button class="fcard" data-act="flip"><span class="lt">${esc(x.lt)}</span>${x.pr?`<span class="pr">${esc(x.pr)}</span>`:""}${M.flip?`<span class="en">${esc(x.en)}</span>${x.note?`<span class="root">${esc(x.note)}</span>`:""}`:'<span class="hint">Tap to reveal</span>'}</button>
 <div class="tools"><button class="btn" data-act="say" data-id="${id}">${ic("say")} Listen</button><button class="btn" data-act="hear" data-id="${id}">${ic("mic")} Speak</button><button class="btn${FLAG[id]?" on":""}" data-act="flag" data-id="${id}">${ic("flag")} Ask</button></div>
 <div class="heard" id="heard">${HEARD}</div>
-<div class="nav2"><button class="btn" data-act="prev" ${M.i?"":"disabled"}>Back</button><button class="btn y" data-act="next">${M.i===n-1?"Start practice":"Next"}</button></div></div>`}
+<div class="nav2"><button class="btn" data-act="prev" ${M.i?"":"disabled"}>Back</button>${M.i<n-1?`<button class="btn y" data-act="next">Next</button>`:nextStep(M.u,"w")?stepBtn(nextStep(M.u,"w"),"Next: ",M.u+"w"):`<button class="btn y" data-act="step" data-d="${M.u}w">Done</button>`}</div></div>`}
 function opts(q){return `<div class="opts">${q.opts.map((o,k)=>{let c="";if(M.ans){if(o.id===q.id)c=" ok";else if(k===M.ans.k)c=" no"}return `<button class="opt${c}" data-act="pick" data-k="${k}" ${M.ans?"disabled":""}>${esc(o.txt)}</button>`}).join("")}</div>`}
 /* After a wrong choice, say what the chosen option means. */
 function chose(q){if(M.ans.ok||!q.opts||!(M.ans.k>=0))return"";const o=q.opts[M.ans.k];if(!o||!IT[o.id]||o.id===q.id)return"";const d=get(o.id);return `<p>You chose: <b>${esc(d.lt)}</b> = ${esc(d.en)}</p>`}
 function vQuiz(){const q=M.qs[M.i],x=get(q.id),n=M.qs.length;let b="";
- const head=`<div class="qbar"><button class="ib" data-act="exit" aria-label="Quit">${ic("x")}</button><div class="pbar"><i style="width:${M.i/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>`;
+ const head=`<div class="qbar"><button class="ib" data-act="exit" aria-label="Quit">${ic("x")}</button><div class="pbar"><i style="width:${M.i/n*100}%"></i></div><span>${M.i+1}/${n}</span></div>${whereP(M.u,"p")}`;
  if(q.t==="lt2en")b=`<p class="kicker">What does this mean?</p><div class="prow"><div class="prompt">${esc(x.lt)}</div>${sayBtn(x.id)}</div>${opts(q)}`;
  else if(q.t==="en2lt")b=`<p class="kicker">How do you say it in Lithuanian?</p><div class="prompt">${esc(x.en)}</div>${opts(q)}`;
  else if(q.t==="listen")b=`<p class="kicker">Listen and choose what you hear</p><button class="btn g big" data-act="say" data-id="${x.id}">${ic("say")} Play</button>${opts(q)}`;
@@ -924,7 +957,7 @@ function vQuiz(){const q=M.qs[M.i],x=get(q.id),n=M.qs.length;let b="";
  else b=`<p class="kicker">Say it aloud</p><div class="prompt">${esc(x.lt)}</div><p class="en2">${esc(x.en)}</p><div class="row"><button class="btn g" data-act="say" data-id="${x.id}">${ic("say")} Listen</button><button class="btn" data-act="hear" data-id="${x.id}">${ic("mic")} Speak</button></div><div class="heard" id="heard">${HEARD}</div>${M.ans?"":`<p class="kicker">How did it go?</p><div class="row"><button class="btn y" data-act="self" data-ok="1">I said it well</button><button class="btn" data-act="self" data-ok="0">Not yet</button></div>`}`;
  const fb=M.ans?`<div class="spacer"></div><div class="fb${M.ans.ok?"":" no"}"><div class="wrap"><h3>${M.ans.ok?M.ans.alt?"Teisingai! Your version is correct too.":"Teisingai! Correct.":"Not quite."}</h3><p><b>${esc(x.lt)}</b> = ${esc(x.en)}</p>${chose(q)}${x.alts.length?`<p>${altLine(x,"Also correct:")}</p>`:""}${x.note?`<p class="note">${esc(x.note)}</p>`:""}<div class="row"><button class="btn y" data-act="nextq">Continue</button><button class="btn${FLAG[x.id]?" on":""}" data-act="flag" data-id="${x.id}">${ic("flag")} ${FLAG[x.id]?"Flagged":"Ask teacher"}</button></div></div></div>`:"";
  return `<div class="wrap">${head}${b}</div>${fb}`}
-function vDone(){const r=rank();return `<div class="wrap result"><div class="pct">${M.pct}%</div><h2>${M.pct>=80?"Puiku! Well forged.":M.pct>=50?"Gerai. Solid progress.":"The forge needs more heat. Again?"}</h2><p>${M.score} of ${M.n} correct · +${M.xp} XP · ${esc(r[1])} (${esc(r[2])})</p><div class="row" style="justify-content:center">${M.u?`<button class="btn y" data-act="quiz" data-u="${M.u}">Practice again</button>`:`<button class="btn y" data-act="review">Review more</button>`}<button class="btn" data-act="exit">Done</button></div></div>`}
+function vDone(){const r=rank();return `<div class="wrap result"><div class="pct">${M.pct}%</div><h2>${M.pct>=80?"Puiku! Well forged.":M.pct>=50?"Gerai. Solid progress.":"The forge needs more heat. Again?"}</h2><p>${M.score} of ${M.n} correct · +${M.xp} XP · ${esc(r[1])} (${esc(r[2])})</p>${M.u&&M.pct<80?`<p class="muted">${passed(M.u)?"You passed this lesson before, so it stays ticked.":"80% ticks this lesson off."}</p>`:""}<div class="row" style="justify-content:center">${M.u?`${passed(M.u)?stepBtn(nextStep(M.u,"p"),"Next: "):""}<button class="btn${passed(M.u)&&nextStep(M.u,"p")?"":" y"}" data-act="quiz" data-u="${M.u}">Practice again</button>${passed(M.u)?"":`<button class="btn" data-act="step" data-u="${M.u}" data-k="s">See the lines again</button>`}`:`<button class="btn y" data-act="review">Review more</button>`}<button class="btn" data-act="exit">Done</button></div></div>`}
 function vReview(){const d=dueIds(),learned=Object.keys(S.srs).filter(has).length;
  const nx=Object.values(S.srs).filter(r=>r.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
  const weak=Object.entries(S.srs).filter(([k,r])=>has(k)&&r.b<=1).map(x=>x[0]).slice(0,12);
@@ -941,7 +974,7 @@ function vSounds(){
 <button class="btn g" data-act="say" data-t="Labas! Kaip sekasi?">${ic("say")} Test: Labas! Kaip sekasi?</button>
 <p class="muted" style="margin-top:12px">Pronunciation check: ${rec}</p></div>
 <div class="panel"><h3>Stress</h3><p>Lithuanian stress is free and moves between forms of the same word, unlike the fixed rule of Latin. Copy the voice and your teacher rather than guessing. Words are written without stress marks, as in normal Lithuanian text.</p></div>
-<div class="list">${SND.map(s=>`<div class="snd"><b>${esc(s[0])}</b><div><p>${esc(s[1])}</p><i>${esc(s[2])}: ${esc(s[3])}</i></div><button class="ib" data-act="say" data-t="${esc(s[2])}" aria-label="Listen">${ic("say")}</button></div>`).join("")}</div></div>`}
+<div class="list">${SND.map(sndRow).join("")}</div></div>`}
 function recBtn(id,x){return canLive()?`<button class="btn" data-act="live" data-id="${id}">${ic("mic")} ${x.rec?"Įrašyti iš naujo":"Įrašyti tarimą"}</button>`
  :`<label class="btn">${ic("mic")} ${x.rec?"Įrašyti iš naujo":"Įrašyti tarimą"}<input type="file" accept="audio/*" capture data-rec="${id}"></label>`}
 const altField=(id,v)=>`<label for="${id}">Kiti teisingi variantai (po vieną eilutėje)</label><textarea id="${id}" rows="3" maxlength="1200">${esc(v)}</textarea><p class="muted" style="margin:0">Mokiniui bus užskaitytas bet kuris iš jų. Any of these will be marked correct.</p>`;
@@ -982,14 +1015,14 @@ ${k.show?`<div class="row"><button class="btn y" data-act="kgrade" data-ok="1">$
 
 let formKey="";
 function render(){let h;
- if(M&&M.type==="cards")h=vCards();else if(M&&M.type==="talk")h=vTalk();else if(M&&M.type==="quiz")h=vQuiz();else if(M&&M.type==="done")h=vDone();
+ if(M&&M.type==="cards")h=vCards();else if(M&&M.type==="talk")h=vTalk();else if(M&&M.type==="quiz")h=vQuiz();else if(M&&M.type==="done")h=vDone();else if(M&&M.type==="page")h=vPage();
  else if(view==="review")h=vReview();else if(view==="sounds")h=vSounds();else if(view==="teacher")h=vTeacher();else if(UNIT(view))h=vUnit(UNIT(view));else h=vHome();
  const fk=view==="teacher"&&!M?T.edit||(T.add?"add":""):"",kept=fk&&fk===formKey?[...document.querySelectorAll("#app .tform [id]")].filter(e=>"value" in e).map(e=>[e.id,e.value]):[];formKey=fk;
  $("#app").innerHTML=h;
  for(const [i,v] of kept){const e=document.getElementById(i);if(e)e.value=v}
  if(T.add)addHint();
  const chip=$("#app .chips .on");if(chip)chip.parentNode.scrollLeft=chip.offsetLeft-chip.parentNode.offsetLeft-16;
- prefetch(M&&M.type==="cards"?M.list:M&&M.type==="quiz"?M.qs.map(q=>q.id):M&&M.type==="talk"?unitIds(talkOf(M.id).u):view==="teacher"?unitIds(T.u).concat(Object.keys(FLAG)):UNIT(view)?unitIds(view):[]);
+ prefetch(M&&M.type==="cards"?M.list:M&&M.type==="quiz"?M.qs.map(q=>q.id):M&&M.type==="talk"?unitIds(talkOf(M.id).u):M&&M.type==="page"?M.k==="s"?unitIds(M.u):[]:view==="teacher"?unitIds(T.u).concat(Object.keys(FLAG)):UNIT(view)?unitIds(view):[]);
  $("#xp").innerHTML=ic("star")+S.xp+" XP";$("#st").innerHTML=ic("flame")+S.streak;
  const nv=UNIT(view)?"home":view;
  $("#nav").innerHTML=[["home","home","Mokytis","Learn"],["review","rev","Kartoti","Review"],["sounds","wave","Garsai","Sounds"],["teacher","team","Mokytoja","Teacher"]].map(n=>`<a href="#${n[0]}" class="${nv===n[0]?"on":""}">${ic(n[1])}<span>${n[2]}</span><small>${n[3]}</small></a>`).join("");
@@ -1048,17 +1081,22 @@ function finish(){const n=M.qs.length,pct=Math.round(M.score/n*100);if(M.u)S.bes
 /* ---------- Actions ---------- */
 const ACT={
  ht:b=>{HT=b.dataset.t;render()},
+ /* Finish step d, then open step u,k (or go back when there is none). */
+ step:b=>{const {d,u,k}=b.dataset;if(M&&M.type==="cards"){const id=M.list[M.i];if(!S.srs[id])S.srs[id]={b:0,due:Date.now()}}
+  const h=chap();if(d)marks()[d]=1;if(h&&u&&stepsOf(h).some(s=>s.u===u))S.path={c:h.c.id,us:h.us};save();
+  if(!u){ACT.exit();return}if(k==="t")ACT.talk({dataset:{id:u}});else if(k==="w")ACT.cards(b);else if(k==="p")ACT.quiz(b);else{M={type:"page",u,k};HEARD="";render();window.scrollTo(0,0)}},
+ chap:b=>{const c=talkOf(b.dataset.c);S.path=c?{c:c.id,us:b.dataset.short?[c.u]:usual(c).us}:null;save();const n=nextStep();if(c&&n)ACT.step({dataset:{u:n.u,k:n.k}});else{M=null;render()}},
  talk:b=>{M={type:"talk",id:b.dataset.id,i:-1,score:0,xp:0,o:[],bad:[],easy:true};HEARD="";render();window.scrollTo(0,0)},
  tstart:b=>{M={type:"talk",id:M.id,i:0,score:0,xp:0,easy:!!b.dataset.e};talkO();render();window.scrollTo(0,0)},
  ttr:()=>{M.tr=true;render()},
  tpick:b=>{const k=+b.dataset.k;if(M.ans||M.bad.includes(k))return;if(!M.o[k].ok){M.bad.push(k);render();return}
   if(!M.bad.length){M.score++;M.xp+=10}else M.xp+=5;M.ans=true;sayItem(M.id+"b"+TN());render();const n=$("#tn");if(n){n.scrollIntoView({block:"nearest"});n.focus({preventScroll:true})}},
- tnext:()=>{const c=talkOf(M.id);M.i++;if(M.i>=c.o.length){const k=c.id+(M.easy?"e":"");S.talk[k]=Math.max(S.talk[k]||0,M.score);addXP(M.xp);M.ans=null}else talkO();render();const l=[...document.querySelectorAll(".bub")].pop();if(l)l.scrollIntoView({block:"center"})},
+ tnext:()=>{const c=talkOf(M.id);M.i++;if(M.i>=c.o.length){const k=c.id+(M.easy?"e":"");S.talk[k]=Math.max(S.talk[k]||0,M.score);const h=chap();if(ready(c)||h&&h.c===c&&h.us.every(passed))marks()[c.id]=1;addXP(M.xp);M.ans=null}else talkO();render();const l=[...document.querySelectorAll(".bub")].pop();if(l)l.scrollIntoView({block:"center"})},
  wr:b=>{T.wr=b.dataset.id||null;render()},
  woff:b=>{const id=b.dataset.id,w=wrongs(id)[+b.dataset.i];if(!w)return;const f=Object.assign({},FIX[id]||{},{id,at:Date.now()}),o=get(id).off;f.off=o.includes(w.t)?o.filter(t=>t!==w.t):[...o,w.t];if(!f.off.length)delete f.off;FIX[id]=f;putFix(id);render()},
  cards:b=>{const u=b.dataset.u;M={type:"cards",u,list:unitIds(u).filter(i=>IT[i].k==="w"),i:0,flip:false};HEARD="";render();window.scrollTo(0,0)},
  flip:()=>{M.flip=!M.flip;render()},
- next:()=>{const id=M.list[M.i];if(!S.srs[id])S.srs[id]={b:0,due:Date.now()};HEARD="";if(M.i<M.list.length-1){M.i++;M.flip=false;save();render()}else{save();startQuiz(quizFor(M.u),M.u)}},
+ next:()=>{const id=M.list[M.i];if(!S.srs[id])S.srs[id]={b:0,due:Date.now()};HEARD="";if(M.i<M.list.length-1)M.i++;M.flip=false;save();render()},
  prev:()=>{if(M.i>0){M.i--;M.flip=false;HEARD="";render()}},
  quiz:b=>startQuiz(quizFor(b.dataset.u),b.dataset.u),
  speakall:b=>{const ids=shuf(unitIds(b.dataset.u)).slice(0,10);M={type:"quiz",qs:ids.map(id=>({id,t:"speak"})),i:0,score:0,xp:0,u:null};prepQ();render();window.scrollTo(0,0)},

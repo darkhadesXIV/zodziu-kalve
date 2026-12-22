@@ -2,6 +2,7 @@
 
 A phone-friendly app for learning Lithuanian, built for a speaker of English, Italian and Latin.
 
+- A guided path: one Continue button leads through ten chapters, each a conversation and its lessons (basics, words, lines, practice, then the talk)
 - 10 themed lessons (greetings, animals, grimdark war, high fantasy, anime, space and physics, numbers, verbs, the past tense, dative and instrumental)
 - 10 family lessons, each teaching the words and lines of one conversation
 - Etymology notes linking Lithuanian to Latin, English, Sardinian and Finnish
