@@ -28,6 +28,8 @@ button:disabled{opacity:.45;cursor:default}
 .btn.g{background:var(--g2);color:#fff;border-color:var(--g2)}
 .btn.ghost{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
 .btn.wide{width:100%;margin-top:14px}
+.ck{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}.ck input{width:24px;height:24px;flex:none;accent-color:var(--g2)}
+.bk{margin-top:28px}
 .btn.danger{border-color:var(--r);color:var(--r)}
 .btn.on{background:var(--y);color:var(--yi);border-color:var(--y)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -398,6 +400,7 @@ function watch(col,apply){
   apply(o);if(!(M&&M.type==="quiz"&&!M.ans)&&!typing())render()},()=>{})}
 async function connect(){
  if(!window.claude||!window.claude.use)return;
+ claude.use("downloads").then(d=>{SAVER=d;if(d&&view==="teacher"&&!M&&!typing())render()}).catch(()=>{});
  claude.use("tts").then(t=>{TTS=t;if(view==="sounds"&&!M)render()}).catch(()=>{});
  claude.use("dictation").then(d=>{if(!d)return;DICT=d;
   d.onPartial(({text})=>{if(dictOn)setHeard("… "+esc(text))});
@@ -432,6 +435,76 @@ const parseAlts=(t,lt)=>{const seen=new Set([norm(lt)]),o=[];for(const l of Stri
 function toggleFlag(id){const on=!FLAG[id];if(on)FLAG[id]={id,at:Date.now()};else delete FLAG[id];
  if(db){const ref=db.doc("flags/"+id);(on?ref.set({id,at:Date.now()}):ref.delete()).catch(()=>toast("Not synced. Try again."))}else setLocal();
  toast(on?"Saved for your next session with your teacher.":"Removed from questions.");render()}
+
+/* ---------- Backup: one JSON file with the teacher's work, recordings and the learner's progress ---------- */
+let SAVER=null,busy=false;
+const canExport=()=>!framed||!!SAVER;
+const chunks=async(list,fn)=>{for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(fn))};
+const hasProgress=p=>!!p&&(p.xp>0||Object.keys(p.srs||{}).length>0);
+async function exportAll(){if(busy)return;busy=true;
+ try{const audio={};let lost=0;
+  await chunks(Object.keys(FIX).filter(id=>FIX[id].rec),async id=>{const d=await loadRec(id);if(d)audio[id]=d;else lost++});
+  if(!Object.keys(FIX).length&&!Object.keys(EXTRA).length&&!Object.keys(FLAG).length&&!hasProgress(S)){toast("Dar nėra ką eksportuoti. Nothing to export yet.");return}
+  const now=new Date(),z=n=>String(n).padStart(2,"0"),name="zodziu-kalve-"+now.getFullYear()+"-"+z(now.getMonth()+1)+"-"+z(now.getDate())+"-"+z(now.getHours())+z(now.getMinutes())+".json";
+  const blob=new Blob([JSON.stringify({app:"zodziu-kalve",v:1,at:now.getTime(),extra:EXTRA,fixes:FIX,flags:FLAG,audio,progress:{xp:S.xp,streak:S.streak,day:S.day,srs:S.srs,best:S.best}})],{type:"application/json"});
+  if(SAVER)await SAVER.save({filename:name,data:blob});
+  else{const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+  st("zk1exp",now.getTime());if(!typing())render();
+  toast(lost?`Failas paruoštas, bet trūksta įrašų: ${lost}. File ready, but ${lost} recordings could not be read.`:"Failas paruoštas: "+name)}
+ catch(e){const c=e&&e.code;toast(c==="declined"?"Atšaukta. Cancelled.":c==="host_unavailable"?"Ši programa negali įrašyti failų: atidarykite naršyklėje. This app cannot save files: open it in a browser.":"Nepavyko eksportuoti. Export failed.")}
+ finally{busy=false}}
+/* Import: read and check the file, show what is in it, then merge. Newer edits win and nothing on the phone is deleted. */
+const IM={d:null,busy:false};
+const num=(v,d=0)=>typeof v==="number"&&isFinite(v)?v:d,str=(v,n)=>typeof v==="string"?v.slice(0,n):"",obj=v=>v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+function readBackup(t){let j;try{j=JSON.parse(t)}catch(e){throw "bad"}
+ if(!j||j.app!=="zodziu-kalve")throw "bad";if(j.v!==1)throw "newer";
+ const d={at:num(j.at),extra:{},fixes:{},flags:{},audio:{},progress:null};
+ for(const [id,v] of Object.entries(obj(j.extra)))if(/^x[a-z0-9]{6,30}$/.test(id)&&v&&UNIT(v.u)&&(v.k==="w"||v.k==="s")&&str(v.lt,300)&&str(v.en,300))d.extra[id]={id,u:v.u,k:v.k,lt:str(v.lt,300),en:str(v.en,300),note:str(v.note,1000),at:num(v.at),ed:num(v.ed)};
+ const known=id=>Object.prototype.hasOwnProperty.call(d.extra,id)||(Object.prototype.hasOwnProperty.call(IT,id)&&has(id));
+ for(const [id,v] of Object.entries(obj(j.audio)))if(known(id)&&okAudio(v)&&v.length<=9e5)d.audio[id]=v;
+ for(const [id,v] of Object.entries(obj(j.fixes))){if(!known(id)||!v||typeof v!=="object")continue;const f={id,at:num(v.at)};
+  if(str(v.lt,300))f.lt=str(v.lt,300);if(str(v.en,300))f.en=str(v.en,300);if(typeof v.note==="string")f.note=str(v.note,1000);if(str(v.pr,300))f.pr=str(v.pr,300);if(v.ok===true)f.ok=true;
+  if(Array.isArray(v.alts)){const a=v.alts.filter(x=>typeof x==="string"&&x).map(x=>x.slice(0,300)).slice(0,8);if(a.length)f.alts=a}
+  if(num(v.rec)>0&&d.audio[id])f.rec=num(v.rec);d.fixes[id]=f}
+ for(const [id,v] of Object.entries(obj(j.flags)))if(known(id))d.flags[id]={id,at:num(v&&v.at)};
+ const p=obj(j.progress),q={xp:Math.max(0,Math.round(num(p.xp))),streak:Math.max(0,Math.round(num(p.streak))),day:/^\d{4}-\d{1,2}-\d{1,2}$/.test(p.day)?p.day:"",srs:{},best:{}};
+ for(const [id,r] of Object.entries(obj(p.srs)))if(known(id)&&r)q.srs[id]={b:Math.min(7,Math.max(0,Math.round(num(r.b)))),due:num(r.due)};
+ for(const [id,b] of Object.entries(obj(p.best)))if(UNIT(id))q.best[id]=Math.min(100,Math.max(0,Math.round(num(b))));
+ if(hasProgress(q))d.progress=q;return d}
+function imClose(){IM.d=null;const m=$("#modal");m.hidden=true;m.innerHTML="";document.body.classList.remove("modal-on");render()}
+function imDraw(){const d=IM.d,m=$("#modal"),fx=Object.values(d.fixes),n=k=>fx.filter(k).length;
+ const rows=[["Pridėti žodžiai ir sakiniai","Added words and sentences",Object.keys(d.extra).length],["Pataisymai, variantai, patvirtinimai","Corrections, variants, checks",n(f=>f.lt||f.en||f.note!=null||f.pr||f.alts||f.ok)],["Tarimo įrašai","Recordings",n(f=>f.rec)],["Klausimai","Questions",Object.keys(d.flags).length]];
+ m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 class="lt" id="mt" style="font-size:26px">Importuoti šį failą?</h3><p class="en">Import this file?${d.at?" "+esc(new Date(d.at).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})):""}</p>
+<table class="g">${rows.map(r=>`<tr><td>${r[0]}<br><span class="en" style="font-weight:400">${r[1]}</span></td><td style="text-align:end">${r[2]}</td></tr>`).join("")}</table>
+<p class="muted" style="margin-top:12px">Niekas nebus ištrinta: jei tas pats įrašas skiriasi, lieka naujesnis.<br>Nothing is deleted. Where the same item differs, the newer edit is kept.</p>
+${d.progress?`<label class="ck"><input type="checkbox" id="im-p" ${hasProgress(S)?"":"checked"}><span>Atkurti ir mokinio pažangą: ${d.progress.xp} XP${hasProgress(S)?`, vietoj dabartinių ${S.xp} XP`:""}.<br><span class="muted">Also restore learning progress: ${d.progress.xp} XP${hasProgress(S)?`, replacing the ${S.xp} XP here now`:""}.</span></span></label>`:""}
+<div class="row"><button class="btn y" data-act="imgo">${ic("check")} Importuoti</button><button class="btn" data-act="imno">Atšaukti</button></div></div>`;
+ m.hidden=false;document.body.classList.add("modal-on");m.querySelector("[data-act=imgo]").focus()}
+async function imFile(file){if(!file)return;
+ if(db&&!(migrated.extra&&migrated.fixes&&migrated.flags)){toast("Dar sinchronizuojama, bandykite po akimirkos. Still syncing: try again in a moment.");return}
+ try{if(file.size>6e7)throw "bad";IM.d=readBackup(await file.text());imDraw()}
+ catch(e){IM.d=null;toast(e==="newer"?"Failas iš naujesnės versijos: atnaujinkite programėlę. This file is from a newer version: update the app first.":"Tai ne „Žodžių kalvės“ failas. This is not a backup from this app.")}}
+async function imApply(){const d=IM.d;if(!d||IM.busy)return;IM.busy=true;const withP=!!($("#im-p")&&$("#im-p").checked);
+ document.querySelectorAll("#modal button,#modal input").forEach(b=>b.disabled=true);$("[data-act=imgo]").textContent="Importuojama… Importing…";
+ let failed=0;const put=async(path,v)=>{try{await db.doc(path).set(v);return true}catch(e){failed++;return false}};
+ const ex={...EXTRA},newX=[];for(const [id,v] of Object.entries(d.extra)){const c=ex[id],t=x=>Math.max(num(x.ed),num(x.at));if(!c||t(v)>t(c)){ex[id]=v;newX.push(id)}}
+ setExtra(ex);
+ const recs=[],fin={};for(const [id,v] of Object.entries(d.fixes)){const c=FIX[id]||{id,at:0},newer=num(v.at)>num(c.at);const m=newer?{...c,...v}:{...v,...c};
+  delete m.rec;if(c.rec)m.rec=c.rec;if(num(v.rec)>num(c.rec))recs.push([id,v.rec]);
+  if(JSON.stringify(m)!==JSON.stringify(c))fin[id]=FIX[id]=m}
+ const newQ=Object.keys(d.flags).filter(id=>!FLAG[id]);for(const id of newQ)FLAG[id]=d.flags[id];
+ if(withP){Object.assign(S,d.progress);save()}
+ /* fin holds the merged result: with a shared db, updates arriving meanwhile replace FIX, so never read it back here. */
+ const rec1=([id,rec])=>{AUD[id+":"+rec]=d.audio[id];delete AUDP[id+":"+rec];fin[id]={...(fin[id]||FIX[id]||{id}),rec}};
+ if(db){await chunks(newX,id=>put("extra/"+id,ex[id]));await chunks(newQ,id=>put("flags/"+id,d.flags[id]));
+  await chunks(recs,async r=>{if(await put("audio/"+r[0],{id:r[0],data:d.audio[r[0]],at:r[1]}))rec1(r)});
+  await chunks(Object.keys(fin),id=>put("fixes/"+id,fin[id]))}
+ else{setLocal(); /* text first: recordings are the only part big enough to run out of room */
+  for(const r of recs)try{localStorage.setItem("zk1aud_"+r[0],JSON.stringify(d.audio[r[0]]));rec1(r)}catch(e){failed++}
+  Object.assign(FIX,fin);setLocal();if(JSON.stringify(ld("zk1fix",null))!==JSON.stringify(FIX)||JSON.stringify(ld("zk1extra",null))!==JSON.stringify(EXTRA))failed++}
+ IM.busy=false;imClose();toast(failed?`Importuota ne viskas, nepavyko: ${failed}. Not everything was saved (${failed} failed): keep the file.`:"Importuota! Imported.")}
+function vBackup(){const t=ld("zk1exp",0);
+ return `<div class="panel bk"><h3>Atsarginė kopija</h3><p class="muted">Vienas failas: jūsų žodžiai, pataisymai, įrašai ir mokinio pažanga.${t?` Paskutinė kopija: ${esc(new Date(t).toLocaleDateString())}.`:""}<br>Backup in one file: teacher’s work, recordings and learning progress.${t?"":" No backup made yet."}</p><div class="row">${canExport()?`<button class="btn g" data-act="export">Eksportuoti · Export</button>`:""}<label class="btn" tabindex="0">Importuoti · Import<input type="file" data-import></label></div></div>`}
 
 /* ---------- Views ---------- */
 let view="home",M=null;const T={tab:"q",u:"u1",edit:null,add:null,del:null,k:null};
@@ -523,7 +596,7 @@ function vTeacher(){
  if(T.tab==="q")b=fl.length?`<p class="muted">Mokinio pažymėti žodžiai ir sakiniai. Paaiškinę, spauskite „Paaiškinta“.<br>Items the student flagged. Mark each one explained when done.</p><div class="list">${fl.map(id=>`<p class="muted" style="margin:6px 0 -4px">${esc(UNIT(IT[id].u).lt)}</p>`+tItem(id)).join("")}</div>`:`<div class="panel"><h3>Klausimų nėra.</h3><p class="muted">Mokinys dar nieko nepažymėjo. No flagged questions yet.</p></div>`;
  else if(T.tab==="l")b=`<div class="chips">${U.map(u=>`<button class="${T.u===u.id?"on":""}" data-act="tu" data-u="${u.id}">${esc(u.lt)}</button>`).join("")}</div><p class="muted">Jei kompiuterio balsas taria neteisingai, spauskite „Įrašyti tarimą“ ir įrašykite save telefonu: mokinys girdės jūsų balsą. Taisykite klaidas ir patvirtinkite teisingus sakinius. Jei sakinį galima pasakyti ir kitaip, spauskite „Kitas variantas“.<br>If the computer voice says it wrong, record yourself: the student will hear your voice instead. Correct mistakes and confirm good lines. If a sentence can be said another way, add it as a variant.</p><p class="sync">Įrašyta šioje pamokoje: ${unitIds(T.u).filter(i=>get(i).rec).length} iš ${unitIds(T.u).length}</p>${vAdd()}<div class="list">${["w","s"].map(k=>unitIds(T.u).filter(i=>IT[i].k===k).map(tItem).join("")).join("")}</div>`;
  else b=vKartu();
- return `<div class="wrap"><h1 style="margin-top:20px">Mokytojos režimas</h1><p class="muted">Teacher mode, written in Lithuanian for the teacher, with English below.</p><p class="sync">${db?"Sinchronizuojama: pakeitimus mato visi, kurie atidaro šią programėlę. Synced for everyone who opens this app.":"Išsaugota tik šiame telefone. Saved on this phone only."}</p>${tabs}${b}</div>`}
+ return `<div class="wrap"><h1 style="margin-top:20px">Mokytojos režimas</h1><p class="muted">Teacher mode, written in Lithuanian for the teacher, with English below.</p><p class="sync">${db?"Sinchronizuojama: pakeitimus mato visi, kurie atidaro šią programėlę. Synced for everyone who opens this app.":"Išsaugota tik šiame telefone. Saved on this phone only."}</p>${tabs}${b}${vBackup()}</div>`}
 function vKartu(){const k=T.k;
  if(!k)return `<p>Paklauskite angliško žodžio ar sakinio, o mokinys atsako lietuviškai.<br><span class="muted">Read the English aloud; the student answers in Lithuanian.</span></p><div class="list"><button class="btn y" data-act="kstart" data-u="due">Kartojimui (${dueIds().length})</button>${U.map(u=>`<button class="btn" data-act="kstart" data-u="${u.id}">${esc(u.lt)} · ${esc(u.en)}</button>`).join("")}</div>`;
  if(k.i>=k.list.length)return `<div class="kcard"><div class="prompt">Baigta!</div><p>Žinojo ${k.good} iš ${k.list.length}. Knew ${k.good} of ${k.list.length}.</p></div><button class="btn y wide" data-act="kend">Grįžti</button>`;
@@ -583,6 +656,9 @@ const ACT={
  rmredo:()=>rmLive(),
  rmplay:()=>{if(RM.data)playSrc(RM.data)},
  rmcancel:()=>rmClose(),
+ export:()=>exportAll(),
+ imgo:()=>imApply(),
+ imno:()=>{if(!IM.busy)imClose()},
  delrec:b=>delRec(b.dataset.id),
  hear:b=>hear(get(b.dataset.id).lt),
  flag:b=>toggleFlag(b.dataset.id),
@@ -610,7 +686,7 @@ const ACT={
  delx:b=>{delExtra(b.dataset.id);T.del=null;toast("Ištrinta. Deleted.");render()},
  sfix:b=>{const id=b.dataset.id,o=IT[id],lt=$("#f-lt").value.trim(),en=$("#f-en").value.trim(),note=$("#f-note").value.trim();
   const f=Object.assign({},FIX[id]||{},{id,at:Date.now()}),pr=$("#f-pr").value.trim();delete f.lt;delete f.en;delete f.note;delete f.pr;delete f.alts;if(pr)f.pr=pr;
-  if(o.x){setExtra({...EXTRA,[id]:{...EXTRA[id],lt:lt||o.lt,en:en||o.en,note}});putExtra(id)}
+  if(o.x){setExtra({...EXTRA,[id]:{...EXTRA[id],lt:lt||o.lt,en:en||o.en,note,ed:Date.now()}});putExtra(id)}
   else{if(lt&&lt!==o.lt)f.lt=lt;if(en&&en!==o.en)f.en=en;if(note!==o.note)f.note=note}
   const af=$("#f-alts"),alts=af?parseAlts(af.value,lt||o.lt):[];if(alts.length)f.alts=alts;
   FIX[id]=f;putFix(id);T.edit=null;toast("Išsaugota. Saved.");render()},
@@ -623,13 +699,14 @@ const ACT={
  kend:()=>{T.k=null;render()}
 };
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b)});
-document.addEventListener("keydown",e=>{if(RM.id){if(e.key==="Escape")rmClose();return}if(M&&M.type==="cards"&&!e.target.closest("input,textarea")){if(e.key==="ArrowRight")ACT.next();else if(e.key==="ArrowLeft")ACT.prev();else if(e.key===" "&&!e.target.closest("button")){e.preventDefault();ACT.flip()}}});
-document.addEventListener("change",e=>{const inp=e.target.closest&&e.target.closest("input[data-rec]");if(!inp||!inp.files||!inp.files[0])return;const id=inp.dataset.rec,file=inp.files[0];inp.value="";rmFile(id,file)});
+document.addEventListener("keydown",e=>{if(IM.d){if(e.key==="Escape"&&!IM.busy)imClose();return}if((e.key==="Enter"||e.key===" ")&&e.target.matches("label.btn")){e.preventDefault();e.target.querySelector("input").click();return}if(RM.id){if(e.key==="Escape")rmClose();return}if(M&&M.type==="cards"&&!e.target.closest("input,textarea")){if(e.key==="ArrowRight")ACT.next();else if(e.key==="ArrowLeft")ACT.prev();else if(e.key===" "&&!e.target.closest("button")){e.preventDefault();ACT.flip()}}});
+document.addEventListener("change",e=>{if(e.target.matches&&e.target.matches("input[data-import]")){const f=e.target.files[0];imFile(f).finally(()=>{e.target.value=""});return}const inp=e.target.closest&&e.target.closest("input[data-rec]");if(!inp||!inp.files||!inp.files[0])return;const id=inp.dataset.rec,file=inp.files[0];inp.value="";rmFile(id,file)});
 document.addEventListener("input",e=>{if(e.target.id==="a-lt"||e.target.id==="a-en")addHint()});
 window.addEventListener("hashchange",route);
 route();
 connect();
 if(!framed&&location.protocol==="https:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(!framed&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 </script>
 </body>

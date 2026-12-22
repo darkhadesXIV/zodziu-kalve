@@ -6,6 +6,7 @@ A phone-friendly app for learning Lithuanian, built for a speaker of English, It
 - Etymology notes linking Lithuanian to Latin, English, Sardinian and Finnish
 - Flashcards, quizzes, sentence building, listening and speaking drills, spaced review
 - Teacher mode for a native speaker: correct lines, add words and sentences, accept alternative forms of a sentence, add stress marks, record pronunciation, answer flagged questions, quiz together
+- Export and import: one backup file with the teacher's work, recordings and learning progress. Importing merges, and the newer edit wins
 
 ## Run it
 
