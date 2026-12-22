@@ -3,9 +3,10 @@
 A phone-friendly app for learning Lithuanian, built for a speaker of English, Italian and Latin.
 
 - 10 themed lessons (greetings, animals, grimdark war, high fantasy, anime, space and physics, numbers, verbs, the past tense, dative and instrumental)
+- 10 family lessons, each teaching the words and lines of one conversation
 - Etymology notes linking Lithuanian to Latin, English, Sardinian and Finnish
 - Flashcards, quizzes, sentence building, listening and speaking drills, spaced review
-- 10 family conversations: meeting the parents, food, work, plans, Christmas Eve, holidays and more. You choose the reply and see why a wrong one is wrong
+- 10 family conversations: meeting the parents, food, work, plans, Christmas Eve, holidays and more. Each shows which lessons prepare you for it, with an easier level (choose by meaning) and a harder one (watch the grammar)
 - Teacher mode for a native speaker: correct lines, add words and sentences, accept alternative forms of a sentence, add stress marks, record pronunciation, answer flagged questions, quiz together
 - Wrong answers are near misses. The teacher can switch off any that turn out to be right
 - Export and import: one backup file with the teacher's work, recordings and learning progress. Importing merges, and the newer edit wins
