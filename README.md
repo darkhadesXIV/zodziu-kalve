@@ -5,7 +5,7 @@ A phone-friendly app for learning Lithuanian, built for a speaker of English, It
 - 10 themed lessons (greetings, animals, grimdark war, high fantasy, anime, space and physics, numbers, verbs, the past tense, dative and instrumental)
 - Etymology notes linking Lithuanian to Latin, English, Sardinian and Finnish
 - Flashcards, quizzes, sentence building, listening and speaking drills, spaced review
-- Teacher mode for a native speaker: correct lines, add stress marks, record pronunciation, answer flagged questions, quiz together
+- Teacher mode for a native speaker: correct lines, add words and sentences, accept alternative forms of a sentence, add stress marks, record pronunciation, answer flagged questions, quiz together
 
 ## Run it
 
