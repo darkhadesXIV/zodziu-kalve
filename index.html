@@ -567,7 +567,7 @@ const dstr=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
 const today=()=>dstr(new Date());
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const st=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let tt=0;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2400)}
+let tt=0;function toast(m,ms=2400){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),ms)}
 
 const IT={};
 for(const u of U){u.w.forEach((x,i)=>{IT[u.id+"w"+i]={id:u.id+"w"+i,u:u.id,k:"w",lt:x[0],en:x[1],note:x[2]||""}});u.s.forEach((x,i)=>{IT[u.id+"s"+i]={id:u.id+"s"+i,u:u.id,k:"s",lt:x[0],en:x[1],note:x[2]||""}})}
@@ -629,7 +629,18 @@ const dueIds=()=>Object.entries(S.srs).filter(([id,r])=>has(id)&&r.due<=Date.now
 let TTS=null,DICT=null,ltVoice=null,HEARD="";
 function pickVoice(){try{const v=speechSynthesis.getVoices();ltVoice=v.find(x=>/^lt([-_]|$)/i.test(x.lang))||null}catch(e){}}
 if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(view==="sounds"&&!M)render()}}
-function phone(t,lang){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(ltVoice&&!lang)u.voice=ltVoice;u.lang=lang||(ltVoice?ltVoice.lang:"lt-LT");u.rate=S.rate;speechSynthesis.speak(u)}
+/* Safari drops speech that directly follows cancel(), so cancel only when something is playing, then wait a moment.
+   Speech that never starts is tried once more with the default voice, and then the listener is told what to check. */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let utter=null,speakT=0,checkT=0,cutT=0,hushed=false;
+function hush(){clearTimeout(speakT);clearTimeout(checkT);utter=null;const y=speechSynthesis;if(y.speaking||y.pending){y.cancel();cutT=Date.now()}}
+function phone(t,lang){const y=speechSynthesis;hush();pickVoice();
+ const run=again=>{const u=utter=new SpeechSynthesisUtterance(t);let on=false;if(ltVoice&&!lang&&!again)u.voice=ltVoice;u.lang=lang||(ltVoice?ltVoice.lang.replace("_","-"):"lt-LT");u.rate=S.rate;
+  const failed=()=>{if(utter!==u||on)return;clearTimeout(checkT);if(!again){y.cancel();cutT=Date.now();speakT=setTimeout(()=>run(true),300)}else toast(IOS?"No sound. Check the volume and that silent mode is off, then reopen the page.":"The voice is unavailable right now.",6000)};
+  u.onstart=()=>{on=true;clearTimeout(checkT);if(IOS&&!hushed){hushed=true;toast("Can't hear it? Turn off silent mode and raise the volume.",4000)}};
+  u.onend=()=>{on=true};u.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")failed()};
+  y.speak(u);if(y.paused)y.resume();checkT=setTimeout(()=>{if(!y.speaking||y.pending)failed()},1500)};
+ const w=cutT+250-Date.now();if(w>0)speakT=setTimeout(()=>run(),w);else run()}
 function say(t){
  if(ltVoice&&S.voice!=="claude"){phone(t);return}
  if(TTS&&S.voice!=="phone"){TTS.speak(t,{language:"lt",rate:Math.max(.7,S.rate)}).catch(e=>{if(e&&e.code==="not_granted")TTS=null;if(!e||e.code!=="viewer_stopped")toast("The voice is unavailable right now.")});return}
@@ -643,7 +654,7 @@ function loadRec(id){const f=FIX[id];if(!f||!f.rec)return Promise.resolve(null);
  const p=(db?db.doc("audio/"+id).get().then(s=>s.exists?s.data().data:null):Promise.resolve(ld("zk1aud_"+id,null))).then(d=>{if(okAudio(d)){AUD[key]=d;return d}return null}).catch(()=>null);
  AUDP[key]=p;return p}
 function prefetch(ids){for(const id of ids)if(FIX[id]&&FIX[id].rec)loadRec(id)}
-function stopAll(){try{if(curAudio)curAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{TTS&&TTS.stop&&TTS.stop()}catch(e){}}
+function stopAll(){try{if(curAudio)curAudio.pause()}catch(e){}try{hush()}catch(e){}try{TTS&&TTS.stop&&TTS.stop()}catch(e){}}
 function playSrc(src){stopAll();curAudio=new Audio(src);curAudio.play().catch(()=>toast("Tap again to play."))}
 function sayItem(id){const x=get(id);if(!x.rec){say(x.lt);return}const key=id+":"+x.rec;if(AUD[key]){playSrc(AUD[key]);return}loadRec(id).then(s=>s?playSrc(s):say(x.lt))}
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
